@@ -2,9 +2,9 @@
 
 Grill is an AI agent for your Obsidian vault. It reads, searches and edits your notes, and a reply's changes can be undone. It turns photos, scans and PDFs into notes. It works on your phone, and it starts with no API key, or runs on the Claude Code or Codex you already have.
 
-I take a lot of notes to learn new material, and I needed a way to learn them more deeply. So Grill also tests you on your own notes, grades what you write and schedules each concept with spaced repetition. Every answer goes into a record in your vault, and the chat reads that record before it replies. Claude Code, Codex and other agents can read the same record, test you on it and add what you answer them.
+I take a lot of notes to learn new material, and I needed a way to learn them more deeply. So Grill also tests you on your own notes, grades what you write with partial credit and schedules each concept with spaced repetition. Each answer key is checked against its note before you see the question, and a diagram drawn from memory in Excalidraw is marked as well.
 
-![A test marks an answer partly right, the Progress screen shows the same confusion recorded in two notes, and a new chat with no note attached names it](docs/state.webp)
+![A partially correct answer, graded with specific feedback and the expected answer](docs/screenshot-feedback.png)
 
 [Watch the 1-minute tour, with sound](https://grill.onbridger.com/v/tour.mp4)
 
@@ -14,8 +14,7 @@ Featured in [This Week in Obsidian #44](https://thisweekinobsidian.substack.com/
 
 1. **Start free.** On first run, press Start free. That is Grill Cloud: no API key, no sign-up, and a few free credits to try it. If Claude Code, Codex or opencode is on your computer, Grill offers to start on it instead. You can also use your own API key or Ollama. The home screen then offers a first step on the note you have open: a short test, or a walk through it.
 2. **Chat.** Ask about the note you have open, or tell Grill what to do with it. It can explain, summarise, find things across the vault, read the web, use your MCP servers and skills, and edit or create notes, asking your permission before a change.
-3. **Test.** Switch to Test and press **Get grilled**. Grill writes questions from your notes and marks what you type back, with partial credit and specific feedback. What you get wrong is what Chat and the suggestions point at next.
-4. **Bring your agents in.** Settings → Agents → Connect an agent gives Claude Code or Codex your record, in one line pasted in a terminal. See [In your other agents](#in-your-other-agents).
+3. **Test.** Switch to Test and press **Get grilled**. Grill writes questions from your notes and marks what you type back, with partial credit and specific feedback. What you missed comes back sooner in the schedule.
 
 The home screen suggests where to go from your record: the questions you last missed, the notes not yet tested, the note you have open. Specifically, each suggestion states a fact (how many concepts are known, what was missed last time) and leaves the choice of what matters to you.
 
@@ -43,7 +42,6 @@ The home screen suggests where to go from your record: the questions you last mi
 ### Studying your notes
 
 - **Study straight from the chat:** when Chat recommends something, a button under the reply starts it, whether that is the reviews due, a retry of what you missed, or a test on the notes it named. Chat explains; Test is where you are graded.
-- **A record behind every reply:** per-concept scheduling, your past answers and the confusions Grill has named are given to the chat, so an explanation starts from what you got wrong.
 - **Questions from your own notes:** recall questions written from what you wrote, in free text, multiple choice, true or false, fill-in and matching.
 - **Fair grading:** answers are marked against a rubric written with the question, with partial credit and the expected answer always shown.
 - **Checked answer keys:** each new question is answered separately from its note before you see it, and one whose expected answer the note contradicts is written again.
@@ -57,7 +55,6 @@ The home screen suggests where to go from your record: the questions you last mi
 - **Works with the cards you already have:** Spaced Repetition's `==cloze==` and `::`/`?` cards and Anki's `{{c1::…}}` clozes are used as they are.
 - **Your own questions:** a `> [!grill]` callout in any note is asked verbatim.
 - **Every question editable:** the Questions screen lists what was last missed and everything Grill has written, for fixing in place.
-- **Your record in other agents:** Claude Code, Codex, Cursor and other agents can see your weak spots, explain at your level, and test you. Their answers count here, and what you are tested on outside the vault shows on the Progress screen.
 - **Your record in Bases:** a table of every session, and an optional setting that writes each note's status, due date and confusions into its properties, for Bases views and other agents.
 - **A map of what you know:** on the Progress screen, your notes as a graph coloured by how well you know each.
 
@@ -65,15 +62,8 @@ How each of these works is described in **[docs/features.md](docs/features.md)**
 
 ![Chat reading across the vault: six notes read, with links back to the ones the answer draws on](docs/screenshot-chat-vault.png)
 
-![A partially correct answer, graded with specific feedback and the expected answer](docs/screenshot-feedback.png)
 
 ![An IS-LM diagram drawn from memory in Excalidraw and marked partially correct: the axes, the curves and the equilibrium are right, and the monetary expansion is missing](docs/screenshot-draw.png)
-
-## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/check-dark.svg"><img src="docs/icons/check.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> How state builds up
-
-1. **Tested.** Grill writes questions from what you wrote and grades what you type back, with partial credit and feedback on what was missing.
-2. **Recorded.** Every answer is kept in your vault. When the same confusion shows up in two notes, Grill names it once and counts it, and the Progress screen lists it under *What you keep getting wrong*.
-3. **Used.** A chat reads the record before it replies, whichever note is open, or none. Asking what you keep getting wrong returns the confusion and the notes it appeared in.
 
 <a name="grill-cloud"></a>
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/cloud-dark.svg"><img src="docs/icons/cloud.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> Grill Cloud
@@ -129,7 +119,7 @@ The permission levels cover all of it. A tool that only reads runs without askin
 <a name="in-your-other-agents"></a>
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/play-dark.svg"><img src="docs/icons/play.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> In your other agents
 
-Grill's record is useful beyond Obsidian, so 8.5 opens it to the agents you already use. Settings → Agents → Connect an agent copies one line for Claude Code or Codex; pasted in a terminal, it adds [grill-mcp](https://www.npmjs.com/package/grill-mcp), a small program that reads the record in your vault and writes back what you answer. From then on, an agent can call up your weak spots before explaining something, and test you when you ask it to. Its answers are added to the record while Grill is open, each agent session gets a session note like any other, and the schedule moves as it would after a test in Grill.
+Settings → Agents → Connect an agent copies one line for Claude Code or Codex. Pasted in a terminal, it adds [grill-mcp](https://www.npmjs.com/package/grill-mcp), a small program that reads Grill's files in your vault and writes back what you answer, so an agent can test you on your notes when you ask it to. Its answers are added to the record while Grill is open, each agent session gets a session note like any other, and the schedule moves as it would after a test in Grill.
 
 For anything outside a vault, such as a code repository or a book, there is the **grill-test** skill:
 
