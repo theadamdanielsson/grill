@@ -119,9 +119,7 @@ The permission levels cover all of it. A tool that only reads runs without askin
 <a name="in-your-other-agents"></a>
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/play-dark.svg"><img src="docs/icons/play.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> In your other agents
 
-Settings → Agents → Connect an agent copies one line for Claude Code or Codex. Pasted in a terminal, it adds [grill-mcp](https://www.npmjs.com/package/grill-mcp), a small program that reads Grill's files in your vault and writes back what you answer, so an agent can test you on your notes when you ask it to. Its answers are added to the record while Grill is open, each agent session gets a session note like any other, and the schedule moves as it would after a test in Grill.
-
-For anything outside a vault, such as a code repository or a book, there is the **grill-test** skill:
+For a code repository, a book or anything else outside a vault, there is the **grill-test** skill:
 
 ```
 npx skills add theadamdanielsson/grill --skill grill-test
@@ -202,7 +200,7 @@ Something broken? [Open an issue](https://github.com/theadamdanielsson/grill/iss
 
 ## Privacy and cost
 
-Grill talks only to the model provider you configure. There are no analytics, there is no account, and no server of mine sits in the middle. The one exception is [Grill Cloud](#grill-cloud), if you turn it on: the session then goes through my server to Anthropic. Installing opencode downloads it from npm (registry.npmjs.org), once, when you press Install. Connecting an agent runs grill-mcp from npm on your computer, and it makes no network requests of its own. The MCP servers you add receive what the model sends their tools, a page Chat reads is fetched straight from your computer, and search by meaning downloads its model from Hugging Face once and then runs on your computer. When Chat runs on opencode, Grill's record reaches it through an endpoint on your own computer (127.0.0.1), open only for that chat turn. If you choose to share context from Claude Code or Codex, Grill reads their conversation files outside your vault (`~/.claude/projects` and `~/.codex/sessions`) on your computer. The parts about your notes go once to the model Chat uses, and Grill keeps a line or two a note in `Grill/imported.json`. A ChatGPT or Claude export you pick is read the same way. What leaves your machine and what Grill stores locally is set out in **[docs/privacy.md](docs/privacy.md)**.
+Grill talks only to the model provider you configure. There are no analytics, there is no account, and no server of mine sits in the middle. The one exception is [Grill Cloud](#grill-cloud), if you turn it on: the session then goes through my server to Anthropic. Installing opencode downloads it from npm (registry.npmjs.org), once, when you press Install. The MCP servers you add receive what the model sends their tools, a page Chat reads is fetched straight from your computer, and search by meaning downloads its model from Hugging Face once and then runs on your computer. When Chat runs on opencode, Grill's record reaches it through an endpoint on your own computer (127.0.0.1), open only for that chat turn. If you choose to share context from Claude Code or Codex, Grill reads their conversation files outside your vault (`~/.claude/projects` and `~/.codex/sessions`) on your computer. The parts about your notes go once to the model Chat uses, and Grill keeps a line or two a note in `Grill/imported.json`. A ChatGPT or Claude export you pick is read the same way. What leaves your machine and what Grill stores locally is set out in **[docs/privacy.md](docs/privacy.md)**.
 
 ## License
 

@@ -1,5 +1,5 @@
-/** The Agents tab: Grill's tools and skills for Chat, the record for agents outside
- * Grill, and opencode. */
+/** The Agents tab: Grill's tools and skills for Chat, and opencode. Agents connected to
+ * grill-mcp before 8.9.1 still send their answers through the Inbox folder. */
 
 import { Notice, Platform } from "obsidian";
 import { canInstall, findOpencode, isGrillInstall, OPENCODE_VERSION, uninstallOpencode } from "../opencode";
@@ -156,32 +156,6 @@ export function toolRows(ctx: SettingsCtx): Row[] {
 			},
 		},
 	];
-}
-
-/** grill-mcp: the record for Claude Code, Codex and other agents outside Grill. One
- * command to paste in a terminal; their answers come back through the Inbox folder. */
-export function recordForAgentsRow(ctx: SettingsCtx): Row {
-	const base = (ctx.app.vault.adapter as { getBasePath?: () => string }).getBasePath?.() ?? "";
-	const server = `npx -y grill-mcp --vault "${base.replace(/"/g, '\\"')}"`;
-	const commands = [
-		{ agent: "Claude Code", text: `claude mcp add --scope user grill -- ${server}` },
-		{ agent: "Codex", text: `codex mcp add grill -- ${server}` },
-	];
-	return {
-		name: "Connect an agent",
-		desc: "Lets the agent see what you know and test you. Its answers count in Grill. Paste the copied line in a terminal.",
-		aliases: ["mcp", "claude code", "codex", "cursor", "record", "memory"],
-		build: (setting) => {
-			for (const c of commands) {
-				setting.addButton((b) =>
-					b.setButtonText(`Copy for ${c.agent}`).onClick(async () => {
-						await navigator.clipboard.writeText(c.text);
-						new Notice(`Grill: copied. Paste it in a terminal, then start a new ${c.agent} session.`, 6000);
-					}),
-				);
-			}
-		},
-	};
 }
 
 /** opencode: installed by Grill, or found where it already is. */

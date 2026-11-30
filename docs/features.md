@@ -76,11 +76,11 @@ A few limits worth knowing: it reads up to 40 pages per PDF, text only (a scanne
 
 The sections from here on cover the study side: the record, tests, scheduling and exams.
 
-## Your record in other agents
+## Tests in other agents
 
-The record can be used outside Obsidian. Settings → Agents → Connect an agent copies a command for Claude Code or Codex that adds grill-mcp, a small program published on npm, as one of the agent's MCP servers, pointed at this vault. Through it, the agent can read the overview, the weak spots and what the record holds on a topic, use the questions Grill has already written, and record each answer it grades. It never writes the record files themselves, since Grill may hold them open. Each answer is written as a file in `Grill/Inbox/`, and Grill adds it to the record while it is open: the concept's schedule moves, the note's counts change, a confusion the answer showed joins the misconceptions, and the agent's session gets a session note marked with the agent's name. Each answer is added once, including when the vault syncs to a second device.
+An agent connected to grill-mcp before 8.9.1 keeps working: each answer it grades is written as a file in `Grill/Inbox/`, and Grill adds it to the record while it is open, once, including when the vault syncs to a second device.
 
-Outside a vault, the grill-test skill tests you on a code repository, a book or anything else, through the same program. That record is kept in `~/.grill/record/` in your home folder, never in the project, with each concept named by its project. The Progress screen shows it under Tested in other agents, by project: how many concepts were tested, how many are due, what was missed last time, and the weakest concepts. Grill does not test you on these itself, since it has no notes to write the questions from; reviewing them happens in the agent.
+Outside a vault, the grill-test skill tests you on a code repository, a book or anything else. That record is kept in `~/.grill/record/` in your home folder, never in the project, with each concept named by its project. The Progress screen shows it under Tested in other agents, by project: how many concepts were tested, how many are due, what was missed last time, and the weakest concepts. Grill does not test you on these itself, since it has no notes to write the questions from; reviewing them happens in the agent.
 
 ## Tests
 

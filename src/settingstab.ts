@@ -6,7 +6,7 @@ import { listModels } from "./llm";
 import { cloudEnabled } from "./cloud";
 import type { ProviderId } from "./providers";
 import { dataRows, tuningRows } from "./settings/advanced";
-import { opencodeRows, recordForAgentsRow, toolRows } from "./settings/agents";
+import { opencodeRows, toolRows } from "./settings/agents";
 import { cloudRows } from "./settings/cloud";
 import type { Row, SettingsCtx } from "./settings/ctx";
 import { modelRows } from "./settings/model";
@@ -157,7 +157,6 @@ export class GrillSettingTab extends PluginSettingTab implements SettingsCtx {
 			},
 			// None of these programs run on mobile, so the tab isn't there.
 			...(all || Platform.isDesktopApp ? [{ tab: "agents" as const, heading: "Programs on this computer", rows: programs }] : []),
-			...(all || Platform.isDesktopApp ? [{ tab: "agents" as const, heading: "Other agents", rows: [recordForAgentsRow(this)] }] : []),
 			{ tab: "agents" as const, heading: "Tools and skills", rows: toolRows(this) },
 			{ tab: "study", heading: "Studying", rows: studying },
 			{ tab: "study", heading: "Exams", rows: examRows(this) },

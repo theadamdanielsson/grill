@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.9.1
+
+- Settings → Agents no longer has Connect an agent. Agents already connected keep
+  working, and their answers still count.
+
 ## 8.9.0
 
 - **Edit in the note.** Select text, or put the cursor where something is missing, and
