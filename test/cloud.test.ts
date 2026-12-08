@@ -396,7 +396,7 @@ test("settings: Grill Cloud has the first section, says what it is before it sta
 	const before = draw(tab, "Grill Cloud");
 	assert.match(before.desc(), /nothing to set up/);
 	// What it costs, what it needs and where notes go are said before anything is sent.
-	assert.ok(before.said.some((x) => /Free credits to start, while each day's last\. Then /.test(x)));
+	assert.ok(before.said.some((x) => /Free credits to start, while today's supply lasts\. Then /.test(x)));
 	assert.ok(before.said.some((x) => /go through Grill's server to Claude/.test(x)));
 	assert.ok(before.said.some((x) => /Anthropic keeps them for up to 30 days/.test(x) && /18 and over/.test(x)));
 	await before.button("Start free").click();

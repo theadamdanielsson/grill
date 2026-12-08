@@ -1,5 +1,21 @@
 # Changelog
 
+## 8.10.0
+
+- **Grill Cloud is where first run starts.** The first screen has one button, Start
+  free. The other ways to run Grill are behind a link under it and in settings: Claude
+  Code, Codex or opencode on your computer, your own API key, or Ollama.
+- **More ways on when credits run out.** The out-of-credits window now also offers the
+  agent program on your computer, or installing opencode, beside the plan and the packs.
+- **The test box reads what you type.** "test me on my GDP notes" finds the note. A
+  topic that is in no note's name is looked up in the notes' text, and Grill says which
+  notes it picked. A topic found nowhere says so, and no test starts on something else.
+- The summary lists the questions you were asked, not the note's name once per
+  question, and no longer calls a note both solid and to review.
+- No "Mark correct" on a question you skipped, and no "Correct." under "Correct".
+- The answer row and the summary's buttons wrap in a narrow side panel.
+- "Last:" on home shows note names without link brackets.
+
 ## 8.9.1
 
 - Settings → Agents no longer has Connect an agent. Agents already connected keep

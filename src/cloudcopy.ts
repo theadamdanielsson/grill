@@ -17,7 +17,7 @@ export const CLOUD_LEAD = "No API key, no sign-up, no AI subscription. One click
 /** The three things to know before starting, said wherever Grill Cloud is offered. */
 export const CLOUD_FACTS = [
 	"AI writes your questions and grades your answers.",
-	cloud.plan.url ? `Free credits to start, while each day's last. Then ${cloud.plan.price} + tax a month, cancel anytime.` : "Free credits to start, while each day's last. Then credit packs from $3.99 + tax.",
+	cloud.plan.url ? `Free credits to start, while today's supply lasts. Then ${cloud.plan.price} + tax a month, cancel anytime.` : "Free credits to start, while today's supply lasts. Then credit packs from $3.99 + tax.",
 	"Your notes go through Grill's server to Claude. Grill's server doesn't store them.",
 ];
 

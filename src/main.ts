@@ -39,8 +39,8 @@ import { safeMarkdown } from "./safemd";
 import { GrillStore } from "./store";
 import { GRILL_ICON, registerGrillIcon } from "./icon";
 import { LoopbackToolServer } from "./loopback";
-import { engineFor } from "./engines";
-import { downloadSize, installOpencode } from "./opencode";
+import { engineFor, ENGINE_IDS, ENGINES } from "./engines";
+import { canInstall, downloadSize, installOpencode } from "./opencode";
 import { SessionView, VIEW_TYPE } from "./view";
 import { McpHub, RETURN_ACTION, type SignedIn, type SignInStore } from "./mcp";
 import { findSkills, runSkillTool, SKILL_TOOL, skillRules, type Skill, type SkillSource } from "./skills";
@@ -50,6 +50,7 @@ import { embedLocal, localEmbedModel, releaseEmbedder } from "./embed-local";
 import { closeAudio } from "./sfx";
 import { naturalSpeech, type SpeechSource } from "./speech";
 import { CloudAccount } from "./cloudaccount";
+import type { OtherWay } from "./refill";
 import { foldAnswers, type AgentSessionNote } from "./inbox";
 import { GrillSettingTab } from "./settingstab";
 import { ModelAgreeModal, SavedPromptModal } from "./modals";
@@ -1759,6 +1760,39 @@ ${body}
 		await this.persist();
 		new Notice("Grill: opencode is installed. Chat now runs on it.", 6000);
 		return true;
+	}
+
+	/** The ways to run Grill without Grill Cloud that are one press away here, offered
+	 * where credits run out: a program already on this computer, or opencode to install.
+	 * A key of one's own is set up in settings, which whoever asks links to itself. */
+	otherWays(): OtherWay[] {
+		if (!Platform.isDesktopApp) return [];
+		const s = this.data.settings;
+		const found = ENGINE_IDS.map((id) => ENGINES[id]).find((e) => e.find(s));
+		if (found) {
+			// Already what runs Grill: nothing to switch to.
+			if (s.chatEngine === found.id) return [];
+			return [
+				{
+					label: `Use ${found.name}`,
+					run: async () => {
+						await this.settings.update({ chatEngine: found.id });
+						new Notice(`Grill: ${found.name} runs Grill now. Try that again. You can switch back in settings.`, 10000);
+					},
+				},
+			];
+		}
+		if (!canInstall()) return [];
+		const mb = this.opencodeDownloadSize();
+		return [
+			{
+				label: `Install opencode, free${mb ? ` (${mb} MB)` : ""}`,
+				run: async () => {
+					new Notice("Grill: downloading opencode...", 5000);
+					if (await this.installOpencode()) new Notice("Grill: try that again. You can switch back in settings.", 8000);
+				},
+			},
+		];
 	}
 
 	/** Where a natural voice would come from right now, if anywhere. */

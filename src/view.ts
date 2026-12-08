@@ -46,7 +46,7 @@ import {
 	SessionGraph,
 } from "./links";
 import { activeMisconceptionsByNote, deterministicDebrief, logArcEntry, mergeAssignments, MisconceptionRegistry, resolveMisconception, SessionDebrief } from "./debrief";
-import { dueFiles, listFolders, matchScope, untestedFiles } from "./scope";
+import { askedWords, dueFiles, listFolders, matchContent, matchScope, untestedFiles } from "./scope";
 import { PLUGIN_PAGE } from "./update";
 import { CONFIDENCE_LEVELS, calibrationLine, pushCalibration } from "./calibration";
 import { celebrate, playSfx } from "./sfx";
@@ -768,12 +768,13 @@ export class SessionView extends ItemView {
 	/** First run, as two short steps with one decision each: how the questions get
 	 * written, then what to be asked about first. With Grill Cloud available the first
 	 * step leads with it: it is the only way to AI questions that needs nothing set up,
-	 * and getting an API key was where new installs gave up. The other two ways are one
-	 * click away on the same screen. A new install then lands on the home screen, where
+	 * and getting an API key was where new installs gave up. A new install is not asked
+	 * to choose: the other ways come up if Grill Cloud can't start, behind one quiet
+	 * link, and again where credits run out (see RefillModal). A new install then lands on the home screen, where
 	 * what there is to do is laid out to pick from; Grill studies the whole vault until
 	 * folders are picked in settings. Someone already set up, here from the command, gets
 	 * the folder list as a second step. */
-	private renderOnboarding(step: 1 | 2 = 1, own = false): void {
+	private renderOnboarding(step: 1 | 2 = 1, own = false, others = false): void {
 		const wrap = this.root("onboarding", true);
 		this.cloudRedraw = null;
 		const s = this.plugin.data.settings;
@@ -785,7 +786,7 @@ export class SessionView extends ItemView {
 		const steps = screen.createDiv({ cls: "grill-onboard-steps" });
 		if (step === 2 || own) {
 			const back = steps.createEl("a", { cls: "grill-chip-link", text: "Back" });
-			back.onclick = () => this.renderOnboarding(1);
+			back.onclick = () => this.renderOnboarding(1, false, own);
 		}
 		// A new install has the one step.
 		if (s.onboarded) steps.createSpan({ cls: "grill-meta", text: `Step ${step} of 2` });
@@ -827,27 +828,34 @@ export class SessionView extends ItemView {
 				};
 				return;
 			}
-			// A program already on this computer, signed in, is the shortest way in: Chat
-			// starts on it with nothing to set up. Without one, opencode can be installed.
+			// A new install starts on Grill Cloud: one button, nothing to pick. The other
+			// ways to run Grill come up when Grill Cloud can't start here or has no credits,
+			// or when asked for. Someone already set up, here from the command, came to
+			// choose, so they see them all.
 			const program = this.installedAgent();
-			if (program) {
+			const state = this.plugin.account.cloudState;
+			const stuck = !!s.apiKeys.grillcloud && (state === "none" || state === "refused" || state === "offline");
+			const choosing = s.onboarded || others || stuck;
+			const useProgram = async (): Promise<void> => {
+				if (!program) return;
+				await this.plugin.settings.update({ chatEngine: program.id });
+				next();
+			};
+			if (program && s.onboarded) {
 				screen.createDiv({ cls: "grill-section-label", text: `${program.name} is on this computer` });
 				const use = screen.createEl("button", { text: `Start with ${program.name}`, cls: "mod-cta grill-start-btn grill-primary-cta" });
-				use.onclick = async () => {
-					await this.plugin.settings.update({ chatEngine: program.id });
-					next();
-				};
+				use.onclick = () => void useProgram();
+				screen.createDiv({ cls: "grill-section-label", text: "Or use Grill Cloud" });
 			}
-			screen.createDiv({ cls: "grill-section-label", text: program ? "Or use Grill Cloud" : "How should Grill run?" });
 			const panel = screen.createDiv({ cls: "grill-cloud-panel" });
-			const go = this.renderCloudPanel(panel, true);
+			const go = this.renderCloudPanel(panel, s.onboarded);
 			// With a key already here (set up before, or arrived by sync): show what's on
 			// it, and redraw this step when that changes.
 			const again = (): void => {
-				if (panel.isConnected) this.renderOnboarding(1);
+				if (panel.isConnected) this.renderOnboarding(1, false, others);
 			};
 			this.cloudRedraw = again;
-			if (s.apiKeys.grillcloud && this.plugin.account.cloudState === "unknown") {
+			if (s.apiKeys.grillcloud && state === "unknown") {
 				void this.plugin.account.refreshCloud().then(() => {
 					if (this.plugin.account.cloudState !== "unknown") again();
 				});
@@ -870,8 +878,8 @@ export class SessionView extends ItemView {
 					go.disabled = false;
 				}
 				new Notice(`Grill: ${message}`, 8000);
-				// Not reached, refused, or on with no credits to start on: stay here, where
-				// another way can be picked. Going on would end at a first session that
+				// Not reached, refused, or on with no credits to start on: stay here, with
+				// the other ways now on screen. Going on would end at a first session that
 				// can't start. With no credits, how Grill studies goes back to what it was,
 				// so Cancel or closing the pane doesn't leave a mode that can't work.
 				if (this.plugin.account.cloudState === "none") {
@@ -879,24 +887,37 @@ export class SessionView extends ItemView {
 					await this.plugin.persist();
 				}
 				if (this.plugin.account.cloudState === "ok") next();
-				else this.renderOnboarding(1);
+				else this.renderOnboarding(1, false, true);
 			};
-			// The other way, plainly there, one click.
-			const others = screen.createDiv({ cls: "grill-onboard-others" });
-			others.createSpan({ cls: "grill-meta", text: "Or " });
-			const mine = others.createEl("a", { text: "use my own API key or Ollama" });
-			mine.onclick = () => this.renderOnboarding(1, true);
-			// With no program here to start on: the free one, after Grill Cloud.
+			if (!choosing) {
+				// One quiet way out, for someone who won't or can't use Grill Cloud.
+				const quiet = screen.createDiv({ cls: "grill-onboard-others grill-onboard-quiet" });
+				const more = quiet.createEl("a", { text: "Other ways to run Grill" });
+				more.onclick = () => this.renderOnboarding(1, false, true);
+				return;
+			}
+			if (!s.onboarded) screen.createDiv({ cls: "grill-section-label", text: "Other ways to run Grill" });
+			if (program && !s.onboarded) {
+				const line = screen.createDiv({ cls: "grill-onboard-others" });
+				const use = line.createEl("a", { text: `Use ${program.name}, which is on this computer` });
+				use.onclick = () => void useProgram();
+			}
+			const lead = s.onboarded ? "Or " : "";
+			const cap = (t: string): string => (lead ? t : t.charAt(0).toUpperCase() + t.slice(1));
+			const mine = screen.createDiv({ cls: "grill-onboard-others" });
+			if (lead) mine.createSpan({ cls: "grill-meta", text: lead });
+			mine.createEl("a", { text: cap("use my own API key or Ollama") }).onclick = () => this.renderOnboarding(1, true, others);
+			// With no program here to start on: the free one.
 			if (!program && Platform.isDesktopApp && canInstall()) {
 				const mb = this.plugin.opencodeDownloadSize();
 				const free = screen.createDiv({ cls: "grill-onboard-others" });
-				free.createSpan({ cls: "grill-meta", text: "Or " });
-				const get = free.createEl("a", { text: `install opencode: free models, no account${mb ? ` (${mb} MB)` : ""}` });
+				if (lead) free.createSpan({ cls: "grill-meta", text: lead });
+				const get = free.createEl("a", { text: cap(`install opencode: free models, no account${mb ? ` (${mb} MB)` : ""}`) });
 				get.onclick = async () => {
-					get.setText("downloading and checking...");
+					get.setText("Downloading and checking...");
 					get.addClass("is-disabled");
 					if (await this.plugin.installOpencode()) next();
-					else this.renderOnboarding(1);
+					else this.renderOnboarding(1, false, true);
 				};
 			}
 			return;
@@ -1007,12 +1028,23 @@ export class SessionView extends ItemView {
 		const notice = new Notice(
 			createFragment((f) => {
 				f.createSpan({ text: `Grill: ${message}${tail} ` });
-				const open = f.createEl("a", { text: "Open settings" });
+				// Nothing to buy, so the other ways to run Grill are what there is.
+				for (const way of this.plugin.otherWays()) {
+					const a = f.createEl("a", { text: way.label });
+					a.onclick = (ev) => {
+						ev.preventDefault();
+						notice.hide();
+						void way.run();
+					};
+					f.createSpan({ text: ", or " });
+				}
+				const open = f.createEl("a", { text: "open settings" });
 				open.onclick = (ev) => {
 					ev.preventDefault();
 					this.plugin.openSettings();
 					notice.hide();
 				};
+				f.createSpan({ text: " to use your own key or Ollama." });
 			}),
 			15000,
 		);
@@ -1623,10 +1655,31 @@ export class SessionView extends ItemView {
 				}
 				// The chip is what the test is on; taken off, Grill picks.
 				const chip = withOpenNote && openNote ? [openNote] : null;
-				const found = text ? matchScope(text, eligible) : null;
-				// A name tests that note or folder. Anything else, or nothing, is an
-				// instruction ("give me a fresh test"), so the chip decides.
-				begin(found ? found.files : chip, false);
+				// Nothing typed, or nothing that names anything ("give me a fresh test"):
+				// the chip decides.
+				if (!text || !askedWords(text).length) {
+					begin(chip, false);
+					return;
+				}
+				// A name tests that note or folder.
+				const found = matchScope(text, eligible);
+				if (found) {
+					begin(found.files, false);
+					return;
+				}
+				// No name like it: the notes that talk about it, said before the test starts.
+				// What was typed is never dropped for a test on something else.
+				void (async () => {
+					const read = await Promise.all(eligible.map(async (file) => ({ file, text: await this.app.vault.cachedRead(file).catch(() => "") })));
+					if (this.screen !== "start") return;
+					const about = matchContent(text, read);
+					if (!about.length) {
+						new Notice(`Grill: no note matches "${text}". Name a note or folder, or clear the box and press Get grilled.`, 8000);
+						return;
+					}
+					new Notice(`Grill: no note is called that. Testing you on ${listSome(about.map((f) => f.basename))}, where it comes up.`, 8000);
+					begin(about, false);
+				})();
 			},
 			showProgress: () => this.showDashboard(),
 			showQuestions: () => void this.questionsScreen.open(),
@@ -3776,7 +3829,7 @@ export class SessionView extends ItemView {
 				// The grader got this one wrong: single-use, so only right after the answer
 				// that produced it (see SessionGrades), never for a self-grade, and not for a
 				// question that was asked about instead of answered.
-				canMark: r.verdict !== "correct" && !r.askedForHelp && !!this.grades.last,
+				canMark: r.verdict !== "correct" && !r.askedForHelp && !r.gaveUp && !!this.grades.last,
 				// The same, and not for an authored question or on the route-consent screen,
 				// where discarding it would pull the rug out from under the choice offered.
 				canDiscard: !pendingExtension && !q.authored && !!this.grades.last,
@@ -4330,10 +4383,14 @@ export class SessionView extends ItemView {
 				this.md(`**${g.concept}**: ${g.why} ([[${g.note}]])`, row.createDiv({ cls: "grill-debrief-gap-text" }), g.note);
 			}
 		}
-		if (debrief.strengths.length) {
+		// A note with something to go back to is not also "solid": saying both of the one
+		// note a session was on tells the student nothing.
+		const toRevisit = new Set([...debrief.nextFocus, ...debrief.gaps.map((g) => g.note)]);
+		const solid = debrief.strengths.filter((n) => !toRevisit.has(n));
+		if (solid.length) {
 			const st = box.createDiv({ cls: "grill-debrief-strengths grill-meta" });
 			st.createSpan({ text: "Solid: " });
-			st.appendText(debrief.strengths.join(", "));
+			st.appendText(solid.join(", "));
 		}
 		if (debrief.nextFocus.length) {
 			const nf = box.createDiv({ cls: "grill-debrief-next" });
@@ -4442,13 +4499,22 @@ export class SessionView extends ItemView {
 
 		card.createDiv({ cls: "grill-section-label", text: "Session results" });
 		const list = card.createDiv({ cls: "grill-summary-list" });
-		for (const r of this.results) {
+		// Each row says what was asked, not the note's name five times over. The question
+		// itself, cut to one line: a concept's label is a heading from the note and can be
+		// as bare as "Rule".
+		const severalNotes = new Set(this.results.map((r) => r.node)).size > 1;
+		this.results.forEach((r, i) => {
 			const row = list.createDiv({ cls: "grill-summary-row" });
 			const v = this.verdictLabel(r);
 			row.createSpan({ cls: `grill-dot ${v.cls}` });
-			const link = row.createSpan({ cls: "grill-chip-link", text: r.node });
+			const id = this.questions[i]?.conceptId;
+			const plain = r.question.replace(/!?\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_m, a: string, b?: string) => b || a).replace(/[*_`$#>]+/g, "").replace(/\s+/g, " ").trim();
+			const what = plain || (id && this.concepts[id]?.label) || r.node;
+			const link = row.createSpan({ cls: "grill-chip-link", text: what });
+			link.setAttr("aria-label", `Open ${r.node}`);
 			link.onclick = () => this.openNote(r.node);
-		}
+			if (severalNotes) row.createSpan({ cls: "grill-summary-note", text: r.node });
+		});
 
 		if (note) {
 			const saved = card.createDiv({ cls: "grill-meta grill-saved" });
@@ -5755,7 +5821,7 @@ export class SessionView extends ItemView {
 			if (this.targets.some((t) => !this.isPrebuilt(t))) {
 				this.renderLoading(
 					"Writing your questions",
-					`${cfg.model} is reading ${names.length} notes. This usually takes a few seconds.`,
+					`${cfg.model} is reading ${names.length === 1 ? names[0] : `${names.length} notes`}. This usually takes a few seconds.`,
 					() => this.cancelSession(),
 				);
 			}

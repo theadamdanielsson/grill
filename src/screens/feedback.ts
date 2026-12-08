@@ -107,7 +107,8 @@ export function drawFeedback(wrap: HTMLElement, d: FeedbackData, host: FeedbackH
 		const ans = verdictCard.createDiv({ cls: "grill-your-answer" });
 		host.md(`> ${r.answer.split("\n").join("\n> ")}`, ans, r.node);
 	}
-	if (r.feedback) {
+	// Feedback that only repeats the verdict ("Correct." under a badge saying Correct) is left out.
+	if (r.feedback && !sameAsVerdict) {
 		const fb = verdictCard.createDiv({ cls: "grill-feedback" });
 		// Display-only split on the grader's own "line 1 / line 2" convention (see
 		// GRADER_RULES): each line its own block when the model included the break.

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { missedConceptIds, spreadBacklog, type ConceptMap } from "../src/concepts";
-import { matchScope } from "../src/scope";
+import { askedWords, matchContent, matchScope } from "../src/scope";
 
 const NOW = new Date("2026-10-10T12:00:00.000Z");
 const day = (n: number): string => new Date(NOW.getTime() + n * 86400_000).toISOString();
@@ -131,6 +131,9 @@ test("a session is titled by the notes it covered", () => {
 	assert.equal(sessionTitle(["GDP deflator", "GDP deflator", "Redo"]), "GDP deflator");
 	assert.equal(sessionTitle(["Output", "Real GDP", "Output", "Nominal GDP", "Redo"]), "Output +2");
 	assert.equal(sessionTitle(["Redo"]), "");
+	// A session linked to its notes has them as links: the name alone is the title.
+	assert.equal(sessionTitle(["[[GDP deflator]]", "[[GDP deflator]]", "Redo"]), "GDP deflator");
+	assert.equal(sessionTitle(["[[Macro/Output|Output]]", "[[Real GDP]]"]), "Macro/Output +1");
 });
 
 import { learnRecord, parseLearnNote, parseSessionNote } from "../src/learn";
@@ -505,4 +508,35 @@ test("a map with a limit keeps the most linked-to notes, in the same fixed order
 	assert.match(map, /^MAP OF THE 2 MOST LINKED-TO NOTES \(of 4\)/);
 	assert.ok(map.indexOf("- B [") < map.indexOf("- C [") && !map.includes("- A [") && !map.includes("- D ["));
 	assert.match(vaultMap(notes), /^MAP OF EVERY NOTE \(4\)/);
+});
+
+test("a request said the way people say it still finds the notes", () => {
+	assert.deepEqual(names(matchScope("test me on my GDP notes", VAULT)), ["GDP deflator", "Real GDP", "Nominal GDP"]);
+	assert.deepEqual(names(matchScope("the deflators please", VAULT)), ["GDP deflator"]);
+	assert.deepEqual(names(matchScope("chapter 02 real gdp", VAULT)), ["Real GDP"]);
+	assert.deepEqual(names(matchScope("nominal in macro", VAULT)), ["Nominal GDP"]);
+	// Every word has to be there: one shared word is not a match.
+	assert.equal(matchScope("prospect gdp", VAULT), null);
+	// A number is that number, not one that contains it.
+	assert.equal(matchScope("chapter 12", VAULT), null);
+});
+
+test("words that only say what to do name nothing", () => {
+	assert.deepEqual(askedWords("give me a fresh test"), []);
+	assert.deepEqual(askedWords("Quiz me, please!"), []);
+	assert.deepEqual(askedWords("test me on my lecture 3 notes"), ["lecture", "3"]);
+});
+
+test("with no name like it, the notes that talk about it are found", () => {
+	const read = [
+		{ file: VAULT[0], text: "Output is what an economy makes. Okun's law ties it to unemployment." },
+		{ file: VAULT[1], text: "The deflator is nominal over real. Okun's law is not about this. Okun again." },
+		{ file: VAULT[4], text: "Shopping list." },
+	];
+	assert.deepEqual(matchContent("okun's law", read).map((f) => f.basename), ["GDP deflator", "Output"]);
+	assert.deepEqual(matchContent("test me on unemployment", read).map((f) => f.basename), ["Output"]);
+	assert.deepEqual(matchContent("thermodynamics", read), []);
+	// Both words in the same note, or it is not about that.
+	assert.deepEqual(matchContent("shopping unemployment", read), []);
+	assert.deepEqual(matchContent("quiz me", read), []);
 });

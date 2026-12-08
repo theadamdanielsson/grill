@@ -1301,8 +1301,14 @@ body,
   gap: 0.6em;
   font-size: var(--font-ui-small);
 }
+/* Equal buttons across a wide pane. In a narrow one (the side panel) they go onto a
+   second line whole: a button squeezed to a sliver can't be read or pressed. */
+.grill-btn-row-fill {
+  flex-wrap: wrap;
+}
 .grill-btn-row-fill button {
-  flex: 1;
+  flex: 1 1 8.5em;
+  white-space: nowrap;
 }
 .grill-secondary-btn {
   background: transparent;
@@ -2054,6 +2060,27 @@ textarea.grill-mgmt-field {
 .grill-onboard-others a {
   cursor: pointer;
 }
+/* First run's one way out of Grill Cloud: there for who needs it, not a second choice. */
+.grill-onboard-quiet {
+  font-size: var(--font-ui-smaller, 0.8em);
+  opacity: 0.75;
+}
+/* A session result: what was asked about, and the note it came from when there were several. */
+.grill-summary-row .grill-chip-link {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grill-summary-row .grill-summary-note {
+  margin-left: auto;
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+}
 
 /* The Grill Cloud panel: onboarding's recommended choice, and the one-time offer. */
 .grill-cloud-panel {
@@ -2509,10 +2536,20 @@ textarea.grill-mgmt-field {
   flex-wrap: nowrap;
   gap: 0.4em;
 }
+/* Submit and "How sure?" share a line while there is room for both. In the side panel
+   there isn't: the confidence buttons take their own line, and Submit stays whole. */
+.grill-answer-main {
+  flex-wrap: wrap;
+  row-gap: 0.5em;
+  min-width: 0;
+}
+.grill-answer-main .grill-submit-btn {
+  flex: none;
+}
 .grill-answer-main .grill-confidence {
   margin: 0 0 0 0.3em;
   gap: var(--grill-space-xs);
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   white-space: nowrap;
 }
 .grill-answer-main .grill-conf-btn {

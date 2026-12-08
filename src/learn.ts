@@ -40,7 +40,9 @@ export function learnContext(main: LearnNote, linked: LearnNote[], caps = LEARN_
  * the rest as a count. `headings` are the session note's own second-level headings,
  * one per question, which name the note each question came from. */
 export function sessionTitle(headings: string[]): string {
-	const notes = [...new Set(headings.map((h) => h.trim()).filter((h) => h && h !== MARK.redo))];
+	// With sessions linked to their notes, a heading is the note as a link: the name alone is shown.
+	const bare = (h: string): string => h.trim().replace(/^\[\[([^\]|]+)(?:\|[^\]]*)?\]\]$/, "$1");
+	const notes = [...new Set(headings.map(bare).filter((h) => h && h !== MARK.redo))];
 	if (!notes.length) return "";
 	return notes.length === 1 ? notes[0] : `${notes[0]} +${notes.length - 1}`;
 }

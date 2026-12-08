@@ -120,7 +120,7 @@ test("stopping the wait brings the packs back, and the links put it away", () =>
 	assert.equal((RefillModal as any).up !== null, true);
 
 	const link = (text: string) => card().all().find((k: any) => k.tag === "a" && k.text === text);
-	link("Use your own key").onclick();
+	link("Use your own key or Ollama").onclick();
 	assert.equal(plugin.settingsOpened, 1);
 	assert.equal((RefillModal as any).up, null);
 
@@ -171,4 +171,17 @@ test("a subscriber at a limit is told when it frees up and offered the packs", (
 	assert.ok(texts(card()).includes("Your plan's usage limit is reached. It frees up again within a few hours. Add credits to keep going now."));
 	assert.equal(buttons(card()).length, 2);
 	modal.onClose();
+});
+
+test("out of credits is where the other ways to run Grill are offered", async () => {
+	const { plugin } = fakePlugin();
+	let switched = 0;
+	plugin.otherWays = () => [{ label: "Use Claude Code", run: () => void switched++ }];
+	const { card } = show(plugin, "out_of_credits");
+	const links = card().all().filter((k: any) => k.tag === "a").map((k: any) => k.text);
+	assert.deepEqual(links, ["Not now", "Use Claude Code", "Use your own key or Ollama"]);
+	card().all().find((k: any) => k.tag === "a" && k.text === "Use Claude Code").onclick();
+	assert.equal(switched, 1);
+	assert.equal((RefillModal as any).up, null, "picking another way puts the pop-up away");
+	assert.equal(plugin.settingsOpened, 0);
 });

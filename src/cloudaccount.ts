@@ -16,7 +16,7 @@ const DEVICE_CLOUD_GONE = "grill-cloud-device-gone";
 
 
 /** What the account needs of the plugin. */
-export type CloudHost = Pick<GrillPlugin, "app" | "data" | "keys" | "settings" | "persist" | "registerInterval" | "loadData" | "account" | "openSettings">;
+export type CloudHost = Pick<GrillPlugin, "app" | "data" | "keys" | "settings" | "persist" | "registerInterval" | "loadData" | "account" | "openSettings" | "otherWays">;
 
 export class CloudAccount {
 	constructor(private host: CloudHost) {}

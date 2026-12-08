@@ -220,7 +220,8 @@ export function deterministicDebrief(entries: GradedEntry[]): SessionDebrief {
 			: `${correct.length} of ${entries.length} solid, ${missedNotes.length} to revisit.`;
 	return {
 		headline,
-		strengths: uniq(correct.map((e) => e.node)),
+		// Solid is a note with nothing missed on it: one that is also in nextFocus says nothing.
+		strengths: uniq(correct.map((e) => e.node)).filter((n) => !missedNotes.includes(n)),
 		gaps: missed.map((e) => ({
 			concept: e.node,
 			note: e.node,

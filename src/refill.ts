@@ -8,7 +8,20 @@ import { App, Modal } from "obsidian";
 import type { CloudAccount } from "./cloudaccount";
 
 /** What the pop-up needs of the plugin. */
-export type RefillHost = { app: App; account: CloudAccount; openSettings(): void };
+export type RefillHost = {
+	app: App;
+	account: CloudAccount;
+	openSettings(): void;
+	/** The ways to run Grill without Grill Cloud that are one press away on this
+	 * computer: a program already installed, or the free one to install. */
+	otherWays?(): OtherWay[];
+};
+
+/** One other way to run Grill, as a link says it, and what pressing it does. */
+export interface OtherWay {
+	label: string;
+	run(): void | Promise<void>;
+}
 import { cloud, CloudPlan, packPurpose, planBack, planLabel, planUsage } from "./cloud";
 import { PLAN_HEADLINE, PLAN_LEAD, PLAN_LIMITS, PLAN_PERKS } from "./cloudcopy";
 
@@ -194,9 +207,17 @@ export class RefillModal extends Modal {
 			}
 		}
 		if (onSale.length && !offerPlan) card.createDiv({ cls: "grill-cloud-card-foot", text: "Checkout by Stripe. Credits arrive here in a few seconds." });
+		// Out of credits is where the other ways to run Grill are offered: Grill Cloud is
+		// what a new install starts on, with no choice asked for then.
 		const links = card.createDiv({ cls: "grill-refill-links" });
 		links.createEl("a", { text: "Not now" }).onclick = () => this.close();
-		links.createEl("a", { text: "Use your own key" }).onclick = () => {
+		for (const way of this.plugin.otherWays?.() ?? []) {
+			links.createEl("a", { text: way.label }).onclick = () => {
+				this.close();
+				void way.run();
+			};
+		}
+		links.createEl("a", { text: "Use your own key or Ollama" }).onclick = () => {
 			this.close();
 			this.plugin.openSettings();
 		};
