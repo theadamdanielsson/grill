@@ -4,7 +4,7 @@
  * without holding the others back, and none runs twice (running the scheduling reset a
  * second time would throw away the schedule). */
 
-import { migrateLegacyModels, type ProviderId } from "./providers";
+import { LAST_DEFAULTS, migrateLegacyModels, type ProviderId } from "./providers";
 import { intensityOf, type IntensityNumbers, type StudyIntensity } from "./settingstools";
 
 export const MIGRATIONS = [
@@ -13,6 +13,7 @@ export const MIGRATIONS = [
 	"intensityMigrated",
 	"modelsMigrated61",
 	"modelsMigrated62",
+	"modelsMigrated811",
 	"sessionsBaseMade",
 	"sessionsFilled",
 	"conceptsMigrated",
@@ -66,6 +67,8 @@ const SETTINGS_STEPS: Array<{ id: MigrationId; run(s: MigratingSettings): void }
 	// change of default, since installs that ran an earlier one are marked done.
 	{ id: "modelsMigrated61", run: (s) => void migrateLegacyModels(s.models) },
 	{ id: "modelsMigrated62", run: (s) => void migrateLegacyModels(s.models) },
+	// Only the last defaults: whoever is on an older one by now went back to it by hand.
+	{ id: "modelsMigrated811", run: (s) => void migrateLegacyModels(s.models, LAST_DEFAULTS) },
 ];
 
 export const isDone = (s: { migrated: string[] }, id: MigrationId): boolean => s.migrated.includes(id);

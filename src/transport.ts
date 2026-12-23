@@ -9,7 +9,7 @@
 import { requestUrl, RequestUrlParam, RequestUrlResponse } from "obsidian";
 import type { ImageInput } from "./images";
 import { cloud, cloudHeaders } from "./cloud";
-import { anthropicAuth, API_BASE, capabilities, CUT_OFF, isOpenAIReasoning, ollamaUrl, who, type LLMConfig, type ProviderId } from "./providers";
+import { anthropicAuth, API_BASE, capabilities, CUT_OFF, geminiRoom, geminiTakesLevel, isOpenAIReasoning, ollamaUrl, who, type LLMConfig, type ProviderId } from "./providers";
 
 /** How long an agent program is given for one answer: it has to start first. */
 const AGENT_TIMEOUT_MS = 240_000;
@@ -218,7 +218,10 @@ function buildCall(
 				extract: (json) => {
 					const j = json as AnthropicMessageResponse;
 					if (j.stop_reason === "refusal") throw new Error("The model declined this request (safety refusal).");
-					return j.content?.find((b) => b.type === "text")?.text;
+					// Its own check found the answer off the schema: nothing to read, ask again.
+					if (j.stop_reason === "schema_enforcement_failed") return undefined;
+					// The last one: an earlier block can hold an unfinished answer.
+					return j.content?.filter((b) => b.type === "text").pop()?.text;
 				},
 				truncated: (json) => (json as AnthropicMessageResponse | null)?.stop_reason === CUT_OFF.anthropic,
 			};
@@ -274,9 +277,10 @@ function buildCall(
 						},
 					],
 					generationConfig: {
-						maxOutputTokens: maxTokens,
+						maxOutputTokens: geminiRoom(cfg.model, maxTokens),
 						responseMimeType: "application/json",
 						responseSchema: toGeminiSchema(schema),
+						...(geminiTakesLevel(cfg.model) ? { thinkingConfig: { thinkingLevel: effort.toUpperCase() } } : {}),
 					},
 				},
 				extract: (json) => (json as GeminiGenerateResponse).candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(""),
@@ -310,7 +314,8 @@ function buildCall(
 				truncated: (json) => (json as OllamaChatResponse | null)?.done_reason === CUT_OFF.ollama,
 			};
 		}
-		case "deepseek":
+		case "deepseek": {
+			const asked = `${flatUser}\n\nRespond ONLY with a json object matching this JSON Schema exactly:\n${JSON.stringify(schema)}`;
 			return {
 				url: `${API_BASE.deepseek}/chat/completions`,
 				headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
@@ -321,10 +326,9 @@ function buildCall(
 						{ role: "system", content: system },
 						{
 							role: "user",
-							content:
-								flatUser +
-								"\n\nRespond ONLY with a json object matching this JSON Schema exactly:\n" +
-								JSON.stringify(schema),
+							content: images.length
+								? [{ type: "text", text: asked }, ...images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mediaType};base64,${im.dataBase64}` } }))]
+								: asked,
 						},
 					],
 					response_format: { type: "json_object" },
@@ -332,6 +336,7 @@ function buildCall(
 				extract: (json) => (json as ChatCompletionResponse).choices?.[0]?.message?.content,
 				truncated: chatTruncated,
 			};
+		}
 		case "custom":
 		case "grillcloud": {
 			// Any OpenAI-compatible endpoint. Use the widest-compatibility shape:

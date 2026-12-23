@@ -1,5 +1,19 @@
 # Changelog
 
+## 8.11.0
+
+- **The latest models.** Chat on Claude Code now lists the models your Claude Code has, so
+  a new one is there without waiting for a Grill update. Today that adds Fable 5.2,
+  Opus 5.6 and Sonnet 5.6.
+- With your own key, the defaults are now Claude Sonnet 5.6, GPT-6.1 Terra and Gemini
+  Helium. If you were on the old default you are moved once. A model you picked yourself
+  stays.
+- Chat can use your notes and tools on OpenAI's GPT-6 models, which take tools only
+  through OpenAI's newer API.
+- Claude and DeepSeek keep their own reasoning from one step to the next while Chat works
+  in your vault. DeepSeek requires this and could stop part way without it.
+- DeepSeek Flash can read images.
+
 ## 8.10.1
 
 - **Security: a vault's own Claude Code or Codex setup is asked about first.** A vault

@@ -28,16 +28,20 @@ ordered roughly cheap → sharp within each provider.
 
 | Provider | Cheap & fine | Best grading | Notes |
 |---|---|---|---|
-| **Anthropic** | `claude-haiku-4-5` | `claude-sonnet-5-5` | Sonnet 5.5 is the sharpest grader of the lot, and Grill's default. Haiku is plenty for generation. |
-| **OpenAI** | `gpt-6-luna` | `gpt-6.1-sol` | Grill's default, `gpt-5.6-terra`, sits between the two. |
-| **Google** | `gemini-3.8-flash` | `gemini-3.8-flash` | Flash is cheap and good enough for most study. |
+| **Anthropic** | `claude-haiku-5-5` | `claude-sonnet-5-6` | Sonnet is Grill's default and grades sharply. Haiku is plenty for generation. Opus 5.6 and Fable 5.2 work too, and cost more. |
+| **OpenAI** | `gpt-6-luna` | `gpt-6.2-sol` | Grill's default, `gpt-6.1-terra`, sits between the two. `gpt-6.3-astra` is the strongest and costs the most. |
+| **Google** | `gemini-helium` | `gemini-4-carbon` | Helium is Grill's default and has a free tier. Carbon and Neon need a paid key. |
 | **DeepSeek** | `deepseek-flash` | `deepseek-v4-pro` | A fraction of Sonnet's price, and half that again off-peak. A strong value pick. |
+
+Settings lists the models your own key can use, straight from the provider, so a new one is
+there as soon as the provider has it. Chat on Claude Code or Codex lists the models that
+program offers you. You can also type any model ID by hand.
 
 **Cheapest sensible setup:** let the cheap model write the questions and grade, or mix modes,
 AI writes questions and you grade yourself, to roughly halve a session's cost.
 
 **Best-for-money:** `deepseek-flash` if you want a hosted key that barely costs anything;
-`claude-sonnet-5-5` if you want the grading to be as good as it gets.
+`claude-sonnet-5-6` if you want the grading to be as good as it gets.
 
 ---
 
@@ -78,8 +82,8 @@ In Chat, the model matters in a second way. Grill Cloud and keys for Anthropic, 
 
 ## Quick answer
 
-- **Want the best, don't mind paying:** `claude-sonnet-5-5`.
-- **Want cheap and hosted:** `deepseek-flash` or `gemini-3.8-flash`.
+- **Want the best, don't mind paying:** `claude-sonnet-5-6`.
+- **Want cheap and hosted:** `deepseek-flash` or `gemini-helium`.
 - **Want no key, have a normal laptop:** Ollama + `qwen3:8b`.
 - **Want nothing to install:** Grill Cloud, free to try.
 - **Want Chat on a plan you already pay for:** Claude Code or Codex.

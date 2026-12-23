@@ -14,6 +14,7 @@
  */
 import { isRecordTool, RECORD_RULES, RECORD_TOOL_NAMES, RECORD_TOOLS, recordToolLine, runRecordQuery, zodShape, type RecordPort } from "./recordtools";
 import type { CanUseTool, Options, PermissionMode, PermissionUpdate, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
+import { claudeModelsFrom, type ClaudeModel } from "./selection";
 import { findInstalled, need, pathWith, startSdkProgram, SIGNED_OUT } from "./wire";
 
 /** Claude Code's permission levels, by the names its own interface gives them. */
@@ -307,13 +308,21 @@ export function acceptPaneSignals(events: { setMaxListeners: ((...args: unknown[
 }
 
 
-/** The user's own slash commands and skills, as Claude Code itself lists them (user,
- * project, plugins, MCP prompts; not Claude Code's built-in ones), for Grill's `/` list.
+export interface ClaudeOffers {
+	commands: Array<{ name: string; description: string; argumentHint: string }>;
+	/** Empty from a Claude Code that doesn't say. */
+	models: ClaudeModel[];
+}
+
+/** What the installed Claude Code has to offer: the user's own slash commands and skills
+ * (user, project, plugins, MCP prompts; not Claude Code's built-in ones), for Grill's `/`
+ * list, and the models it can run on this account.
  * An empty prompt makes it read its configuration and report, with no model call; it
  * is then closed. After Claudian's probeClaudeRuntime. */
-export async function claudeCommands(program: string, cwd: string, vaultSetup: boolean): Promise<Array<{ name: string; description: string; argumentHint: string }>> {
+export async function claudeOffers(program: string, cwd: string, vaultSetup: boolean): Promise<ClaudeOffers> {
+	const none: ClaudeOffers = { commands: [], models: [] };
 	const req = need();
-	if (!req) return [];
+	if (!req) return none;
 	acceptPaneSignals(req("events") as Parameters<typeof acceptPaneSignals>[0]);
 	const proc = req("process") as { platform: string; env: Record<string, string | undefined> };
 	const home = (req("os") as { homedir(): string }).homedir();
@@ -336,13 +345,17 @@ export async function claudeCommands(program: string, cwd: string, vaultSetup: b
 		// The list is complete once the session has started: MCP servers connect first.
 		for (;;) {
 			const next = await conversation.next();
-			if (next.done) return [];
+			if (next.done) return none;
 			if (next.value.type === "system" && (next.value as { subtype?: string }).subtype === "init") break;
 		}
 		const all = await conversation.supportedCommands();
-		return all.filter((c) => !c.builtin).map((c) => ({ name: c.name, description: c.description, argumentHint: c.argumentHint }));
+		const models = await conversation.supportedModels().catch(() => []);
+		return {
+			commands: all.filter((c) => !c.builtin).map((c) => ({ name: c.name, description: c.description, argumentHint: c.argumentHint })),
+			models: models.length ? claudeModelsFrom(models) : [],
+		};
 	} catch {
-		return [];
+		return none;
 	} finally {
 		window.clearTimeout(timer);
 		stop.abort();

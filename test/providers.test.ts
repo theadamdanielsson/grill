@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { capabilities, supportsEmbeddings, supportsVision, type ProviderId } from "../src/providers";
+import { anthropicTakesEffort, capabilities, geminiTakesLevel, isOpenAIReasoning, openAIToolsByResponses, supportsEmbeddings, supportsVision, type ProviderId } from "../src/providers";
 
 test("each provider's capabilities, as the table gives them", () => {
 	const row = (provider: ProviderId, model = "m") => {
@@ -11,7 +11,9 @@ test("each provider's capabilities, as the table gives them", () => {
 	assert.deepEqual(row("openai", "gpt-5.6-terra"), [true, true, true, false, false]);
 	assert.deepEqual(row("openai", "text-davinci"), [true, false, true, false, false]);
 	assert.deepEqual(row("gemini"), [false, true, true, false, false]);
-	assert.deepEqual(row("deepseek"), [true, false, false, false, false]);
+	assert.deepEqual(row("deepseek", "deepseek-v4-pro"), [true, false, false, false, false]);
+	assert.deepEqual(row("deepseek", "deepseek-flash"), [true, true, false, false, false]);
+	assert.deepEqual(row("openai", "gpt-10-sol"), [true, true, true, false, false]);
 	assert.deepEqual(row("ollama", "llava:7b"), [false, true, true, true, false]);
 	assert.deepEqual(row("custom"), [true, false, true, true, false]);
 	assert.deepEqual(row("grillcloud"), [false, true, false, false, true], "tools wait for the server to say");
@@ -33,4 +35,12 @@ test("isUsageLimit tells a used-up subscription from a fault", () => {
 	assert.equal(isUsageLimit("Claude Code stopped with an error."), false);
 	assert.equal(isUsageLimit("It stopped after too many steps. Ask it to go on."), false);
 	assert.equal(isUsageLimit("ENOENT: no such file or directory"), false);
+});
+
+test("a model newer than this Grill is asked the way its family is", () => {
+	for (const m of ["claude-opus-4-5", "claude-opus-5-6", "claude-sonnet-4-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2", "claude-opus-6", "claude-sonnet-7-1"]) assert.ok(anthropicTakesEffort(m), m);
+	for (const m of ["claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-sonnet-4-5", "claude-sonnet-4-5-20250929", "claude-sonnet-4-20250514", "claude-opus-4-1", "claude-opus-4-20250514", "claude-3-5-haiku-latest"]) assert.ok(!anthropicTakesEffort(m), m);
+	assert.ok(isOpenAIReasoning("gpt-6.3-astra") && isOpenAIReasoning("gpt-10") && !isOpenAIReasoning("gpt-4o"));
+	assert.ok(openAIToolsByResponses("gpt-6.1-terra") && openAIToolsByResponses("gpt-10") && !openAIToolsByResponses("gpt-5.6-terra"));
+	assert.ok(geminiTakesLevel("gemini-helium") && geminiTakesLevel("gemini-4-carbon") && !geminiTakesLevel("gemini-3.8-flash"));
 });

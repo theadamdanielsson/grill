@@ -79,13 +79,23 @@ export const STARTER_PROMPTS: Array<{ name: string; text: string }> = [
 /** What a new saved prompt starts as. */
 export const NEW_PROMPT = "Summarise this in five bullet points, in plain words.\n";
 
-/** Claude Code's own names for its models; "" leaves the choice to Claude Code. */
-export const CLAUDE_MODELS: Array<{ id: string; name: string; earlier?: boolean }> = [
+export interface ClaudeModel {
+	id: string;
+	name: string;
+	earlier?: boolean;
+}
+
+/** Claude Code's models, for when it hasn't said which it has (see claudeModelsFrom);
+ * "" leaves the choice to Claude Code. */
+export const CLAUDE_MODELS: ClaudeModel[] = [
 	{ id: "", name: "Default model" },
-	{ id: "claude-fable-5-1", name: "Claude Fable 5.1" },
-	{ id: "claude-opus-5-5", name: "Claude Opus 5.5" },
-	{ id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" },
+	{ id: "claude-fable-5-2", name: "Claude Fable 5.2" },
+	{ id: "claude-opus-5-6", name: "Claude Opus 5.6" },
+	{ id: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" },
 	{ id: "claude-haiku-5-5", name: "Claude Haiku 5.5" },
+	{ id: "claude-fable-5-1", name: "Claude Fable 5.1", earlier: true },
+	{ id: "claude-opus-5-5", name: "Claude Opus 5.5", earlier: true },
+	{ id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5", earlier: true },
 	{ id: "claude-fable-5", name: "Claude Fable 5", earlier: true },
 	{ id: "claude-opus-5", name: "Claude Opus 5", earlier: true },
 	{ id: "claude-opus-4-8", name: "Claude Opus 4.8", earlier: true },
@@ -99,7 +109,42 @@ export const CLAUDE_MODELS: Array<{ id: string; name: string; earlier?: boolean 
 /** The short names Claude Code also takes, as kept by Grill before 8.7.2: each now
  * reads as the current model of its family. */
 export const CLAUDE_MODEL_ALIASES: Record<string, string> = {
-	opus: "claude-opus-5-5",
-	sonnet: "claude-sonnet-5-5",
+	fable: "claude-fable-5-2",
+	opus: "claude-opus-5-6",
+	sonnet: "claude-sonnet-5-6",
 	haiku: "claude-haiku-5-5",
 };
+
+/** Without the release date some ids end in, so one model has one id. */
+const undated = (id: string): string => id.replace(/-\d{8}$/, "");
+
+/** What to call a Claude model known only by its id: "claude-opus-5-6" is Claude Opus 5.6. */
+export function claudeModelName(id: string): string {
+	const known = CLAUDE_MODELS.find((m) => m.id === undated(id));
+	if (known) return known.name;
+	const m = /^claude-([a-z]+)-(\d+(?:-\d{1,2})?)$/.exec(undated(id));
+	return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2].replace("-", ".")}` : id;
+}
+
+/** The list Claude Code gives of its models, as Grill's picker shows it: by the id of the
+ * model itself, so a choice stays the model that was chosen. Its own default is the first
+ * entry, as "Default model". */
+export function claudeModelsFrom(listed: Array<{ value: string; resolvedModel?: string; displayName: string; overflow?: boolean }>): ClaudeModel[] {
+	const models: ClaudeModel[] = [CLAUDE_MODELS[0]];
+	for (const m of listed) {
+		const id = m.resolvedModel || m.value;
+		if (m.value === "default" || !id || models.some((k) => k.id === id)) continue;
+		const name = id.startsWith("claude-") && !/^claude\b/i.test(m.displayName) ? `Claude ${m.displayName}` : m.displayName || claudeModelName(id);
+		models.push({ id, name, ...(m.overflow ? { earlier: true } : {}) });
+	}
+	return models;
+}
+
+/** The picker's list and which entry is chosen. A chosen model the list lacks is added,
+ * so what runs is always what is shown. */
+export function claudeModelChoice(models: ClaudeModel[], chosen: string): { models: ClaudeModel[]; now: ClaudeModel } {
+	const found = models.find((m) => undated(m.id) === undated(chosen));
+	if (found) return { models, now: found };
+	const now = { id: chosen, name: claudeModelName(chosen) };
+	return { models: [models[0], now, ...models.slice(1)], now };
+}

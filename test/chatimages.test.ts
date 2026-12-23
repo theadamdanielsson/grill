@@ -25,6 +25,12 @@ test("and to an OpenAI-shaped provider as a data URL after the text", () => {
 	assert.equal(content[content.length - 1].image_url?.url, "data:image/png;base64,AAAA");
 });
 
+test("DeepSeek Flash is sent pictures too", () => {
+	const call = streamCall({ provider: "deepseek", model: "deepseek-flash", apiKey: "k" } as LLMConfig, prompt);
+	const content = (call?.body.messages as Array<{ content: unknown }>)[1].content as Array<{ type: string }>;
+	assert.equal(content[content.length - 1].type, "image_url");
+});
+
 test("a model that reads no pictures gets the message as plain text", () => {
 	const call = streamCall({ provider: "deepseek", model: "deepseek-chat", apiKey: "k" } as LLMConfig, prompt);
 	assert.equal(typeof (call?.body.messages as Array<{ content: unknown }>)[1].content, "string");

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cleanText } from "../src/question";
-import { LEGACY_DEFAULTS, migrateLegacyModels, PROVIDERS } from "../src/providers";
+import { LAST_DEFAULTS, LEGACY_DEFAULTS, migrateLegacyModels, PROVIDERS } from "../src/providers";
 import { withTimeout } from "../src/transport";
 import { stripPdfBoilerplate } from "../src/pdf";
 import { ConceptMap, reconcileConcepts } from "../src/concepts";
@@ -35,6 +35,12 @@ test("migrateLegacyModels moves former defaults and nothing else", () => {
 	const picked = { anthropic: "claude-opus-5", openai: "gpt-6-sol", gemini: "gemini-2.5-pro" };
 	assert.equal(migrateLegacyModels(picked), false);
 	assert.deepEqual(picked, { anthropic: "claude-opus-5", openai: "gpt-6-sol", gemini: "gemini-2.5-pro" });
+});
+
+test("an install moved once already is moved again only from the last defaults", () => {
+	const models = { anthropic: "claude-sonnet-5", openai: "gpt-5.6-terra", gemini: "gemini-3.8-flash" };
+	assert.equal(migrateLegacyModels(models, LAST_DEFAULTS), true);
+	assert.deepEqual(models, { anthropic: "claude-sonnet-5", openai: PROVIDERS.openai.defaultModel, gemini: PROVIDERS.gemini.defaultModel });
 });
 
 test("no current default is listed as a legacy default", () => {

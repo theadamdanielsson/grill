@@ -5,7 +5,7 @@ import type GrillPlugin from "./main";
 import { cloudEnabled, creditsInWords, isCloudKey, lowBalance, planInWords, usageInWords } from "./cloud";
 import { drawCloudAgreement, drawCloudPitch } from "./cloudcard";
 import { CLOUD_LEAD } from "./cloudcopy";
-import { CLAUDE_MODELS, STARTER_PROMPTS } from "./selection";
+import { CLAUDE_MODELS, claudeModelChoice, type ClaudeModel, STARTER_PROMPTS } from "./selection";
 import { adjudicateBridges, ConceptTarget, debriefSession, discussQuestion, embedTexts, explainQuestion, generateDrawQuestion, generateQuestions, gradeAnswer, learnFromNotes, learnWithTools, listModels, replyInProgress, type StudyOfferButton, summarizeChat, testModel, ThreadTurn } from "./llm";
 import { contentWords } from "./text";
 import { cleanDiagram, cleanText, Grade, Question } from "./question";
@@ -68,7 +68,7 @@ import { drawPicks, renderChatHome, renderCreditsRing, type HomeMode, type HomeS
 import { aboutTheVault, compactAt, learnContext, learnRecord, namesANote, parseLearnNote, parseLearnThread, parseSessionNote, namesInFull, rankNotes, sessionTitle, vaultMap, vaultNotes, vaultStructure, type PastAnswer, type VaultNote } from "./learn";
 import { safeDiagram, safeMarkdown } from "./safemd";
 import { streamDrawer, type StreamDrawer } from "./streamdraw";
-import { activitySummary, AgentEvent, agentBrief, AGENT_LEVELS, claudeCommands, PermissionAnswer, PermissionAsk, runAgent } from "./agent";
+import { activitySummary, AgentEvent, agentBrief, AGENT_LEVELS, claudeOffers, PermissionAnswer, PermissionAsk, runAgent } from "./agent";
 import { codexTrust, setupToAsk, type SetupOwner } from "./foldertrust";
 import type { VaultPort } from "./vaulttools";
 import { applyIntensity, type SettingsPort } from "./settingstools";
@@ -1820,13 +1820,20 @@ export class SessionView extends ItemView {
 				};
 			}
 			if (s.chatEngine !== "claudecode") return null;
-			const now = CLAUDE_MODELS.find((m) => m.id === s.claudeModel) ?? CLAUDE_MODELS[0];
+			const { now } = claudeModelChoice(this.claudeModelList ?? CLAUDE_MODELS, s.claudeModel);
 			return {
 				name: now.name,
-				open: (at) => {
+				open: (at) => void (async () => {
+					// Claude Code's own list, so a new model is there the day Claude Code has
+					// it. One that is slow to start is not waited for: next time, then.
+					if (!this.claudeModelList) {
+						await Promise.race([this.loadClaudeOffers(), new Promise((done) => window.setTimeout(done, 3000))]);
+						if (!at.isConnected) return;
+					}
 					const menu = new Menu();
-					for (const [n, m] of CLAUDE_MODELS.entries()) {
-						if (m.earlier && !CLAUDE_MODELS[n - 1]?.earlier) menu.addSeparator();
+					const { models } = claudeModelChoice(this.claudeModelList ?? CLAUDE_MODELS, s.claudeModel);
+					for (const [n, m] of models.entries()) {
+						if (m.earlier && !models[n - 1]?.earlier) menu.addSeparator();
 						menu.addItem((i) =>
 							i
 								.setTitle(m.name)
@@ -1838,7 +1845,7 @@ export class SessionView extends ItemView {
 						);
 					}
 					this.menuAt(at, menu);
-				},
+				})(),
 			};
 		}
 		const cfg = this.plugin.llmConfig();
@@ -1919,7 +1926,7 @@ export class SessionView extends ItemView {
 	/** What `@` and `/` offer in a message box: the notes Grill reads, the prompts, and,
 	 * when Chat runs on Claude Code, the user's own commands and skills. */
 	private pickSource(): PickSource {
-		this.loadClaudeCommands();
+		void this.loadClaudeOffers();
 		return {
 			notes: () => this.allEligible().map((f) => f.basename),
 			prompts: () => [
@@ -1934,6 +1941,8 @@ export class SessionView extends ItemView {
 
 	/** The user's own Claude Code commands, asked of it once per pane. */
 	private claudeCommandList: Array<{ name: string; description: string }> | null = null;
+	private claudeModelList: ClaudeModel[] | null = null;
+	private claudeOffersComing: Promise<void> = Promise.resolve();
 	private claudeCommandsAsked = false;
 
 	/** Programs told no about this vault's setup since the pane opened: not asked again. */
@@ -1972,13 +1981,19 @@ export class SessionView extends ItemView {
 		return answer !== "deny";
 	}
 
-	private loadClaudeCommands(): void {
-		if (this.claudeCommandsAsked || this.plugin.data.settings.chatEngine !== "claudecode") return;
+	/** Asked once; whoever asks meanwhile waits for the same answer. */
+	private async loadClaudeOffers(): Promise<void> {
+		if (this.claudeCommandsAsked) return this.claudeOffersComing;
+		if (this.plugin.data.settings.chatEngine !== "claudecode") return;
 		const program = this.agentProgram();
 		const base = (this.app.vault.adapter as { getBasePath?: () => string }).getBasePath?.();
 		if (!program || !base) return;
 		this.claudeCommandsAsked = true;
-		void claudeCommands(program, base, this.setupAllowed("claude", base)).then((list) => (this.claudeCommandList = list));
+		this.claudeOffersComing = claudeOffers(program, base, this.setupAllowed("claude", base)).then((has) => {
+			this.claudeCommandList = has.commands;
+			if (has.models.length) this.claudeModelList = has.models;
+		});
+		return this.claudeOffersComing;
 	}
 
 	private promptsMenu(at: HTMLElement, use: (text: string) => void): void {

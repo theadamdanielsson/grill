@@ -28,12 +28,12 @@ export interface ProviderInfo {
 export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
 	anthropic: {
 		label: "Anthropic (Claude)",
-		// Sonnet 5.5 (2026-09-28) replaces Sonnet 5 as the current Sonnet, same slot.
-		defaultModel: "claude-sonnet-5-5",
+		// The current Sonnet: same price as Sonnet 5.5, which it replaces.
+		defaultModel: "claude-sonnet-5-6",
 		keyPlaceholder: "sk-ant-...",
 		keyUrl: "console.anthropic.com",
 		needsKey: true,
-		fallbackModels: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-4-5"],
+		fallbackModels: ["claude-sonnet-5-6", "claude-opus-5-6", "claude-fable-5-2", "claude-haiku-5-5"],
 		vision: () => true,
 		embeddings: false,
 		tools: true,
@@ -41,30 +41,28 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
 	},
 	openai: {
 		label: "OpenAI (ChatGPT)",
-		// gpt-5-mini/gpt-5/gpt-4o are all past their replacement date on OpenAI's own
-		// deprecation schedule (shutdown 2026-12-11, gpt-5-mini's listed successor is
-		// gpt-5.6-terra) — the naming moved from size tiers (mini/nano) to codenames
-		// (sol/terra/luna) for the 5.6 generation. Terra is the direct mini replacement:
-		// balances intelligence and cost, same slot gpt-5-mini held.
-		defaultModel: "gpt-5.6-terra",
+		// Astra, Sol, Terra, Luna: from the most capable to the cheapest. Terra is the slot
+		// gpt-5-mini held, and OpenAI names 6.1 Terra as its replacement; it costs half
+		// what 5.6 Terra did.
+		defaultModel: "gpt-6.1-terra",
 		keyPlaceholder: "sk-...",
 		keyUrl: "platform.openai.com",
 		needsKey: true,
-		fallbackModels: ["gpt-5.6-terra", "gpt-6.1-sol", "gpt-6-luna"],
-		vision: (m) => /^(gpt-4o|gpt-4\.1|gpt-[5-9]|chatgpt|o[0-9])/i.test(m),
+		fallbackModels: ["gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra", "gpt-6-luna"],
+		vision: (m) => /^(gpt-4o|gpt-4\.1|gpt-([5-9]|\d\d)|chatgpt|o[0-9])/i.test(m),
 		embeddings: true,
 		tools: true,
 		local: false,
 	},
 	gemini: {
 		label: "Google (Gemini)",
-		// 3.8 Flash went GA 2026-09-02 and replaces 3.7 Flash as the current stable
-		// fast model. gemini-2.5-flash is on Google's retirement path.
-		defaultModel: "gemini-3.8-flash",
+		// Helium is the stable model Google points new projects to, and has a free tier, as
+		// 3.8 Flash did; they cost the same from 2027.
+		defaultModel: "gemini-helium",
 		keyPlaceholder: "AIza...",
 		keyUrl: "aistudio.google.com",
 		needsKey: true,
-		fallbackModels: ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-2.5-pro"],
+		fallbackModels: ["gemini-helium", "gemini-4-neon", "gemini-4-carbon", "gemini-3.8-flash"],
 		vision: () => true,
 		embeddings: true,
 		tools: false,
@@ -79,7 +77,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
 		keyUrl: "platform.deepseek.com",
 		needsKey: true,
 		fallbackModels: ["deepseek-flash", "deepseek-v4-pro"],
-		vision: () => false,
+		// Flash reads pictures since V4.1; Pro does not.
+		vision: (m) => /flash/i.test(m),
 		embeddings: false,
 		tools: true,
 		local: false,
@@ -138,17 +137,25 @@ export function offeredProviders(): Array<[ProviderId, ProviderInfo]> {
  * was set up. migrateLegacyModels moves exactly these onto the current default once;
  * any model the user picked themselves is left alone. Append on every default change. */
 export const LEGACY_DEFAULTS: Partial<Record<ProviderId, string[]>> = {
-	anthropic: ["claude-sonnet-5"],
-	openai: ["gpt-5-mini"],
-	gemini: ["gemini-2.5-flash", "gemini-3.7-flash"],
+	anthropic: ["claude-sonnet-5", "claude-sonnet-5-5"],
+	openai: ["gpt-5-mini", "gpt-5.6-terra"],
+	gemini: ["gemini-2.5-flash", "gemini-3.7-flash", "gemini-3.8-flash"],
 	deepseek: ["deepseek-chat", "deepseek-v4-flash"],
+};
+
+/** The defaults of the version before this one: all an install that has already been moved
+ * once can still be on without having chosen it. */
+export const LAST_DEFAULTS: Partial<Record<ProviderId, string[]>> = {
+	anthropic: ["claude-sonnet-5-5"],
+	openai: ["gpt-5.6-terra"],
+	gemini: ["gemini-3.8-flash"],
 };
 
 /** Move any provider still on a former shipped default to the current one. Returns
  * whether anything changed. Pure, so it's tested directly. */
-export function migrateLegacyModels(models: Partial<Record<ProviderId, string>>): boolean {
+export function migrateLegacyModels(models: Partial<Record<ProviderId, string>>, former = LEGACY_DEFAULTS): boolean {
 	let changed = false;
-	for (const [p, old] of Object.entries(LEGACY_DEFAULTS) as Array<[ProviderId, string[]]>) {
+	for (const [p, old] of Object.entries(former) as Array<[ProviderId, string[]]>) {
 		const current = models[p];
 		if (current && old.includes(current)) {
 			models[p] = PROVIDERS[p].defaultModel;
@@ -223,10 +230,10 @@ export function who(provider: ProviderId): string {
 	return provider === "custom" ? "Your endpoint" : PROVIDERS[provider].label.replace(/ \(.*$/, "");
 }
 
-/** Anthropic models that take `output_config.effort` (Claude 4.5+ Opus/Sonnet 5/Fable).
- * Haiku 4.5 and older Sonnets reject it, so it's only sent where it's accepted. */
+/** Whether an Anthropic model takes `output_config.effort`. Every model since Opus 4.5
+ * does, so the few older ones that reject it are named and a new one needs no change. */
 export function anthropicTakesEffort(model: string): boolean {
-	return /^claude-(opus-(4-[5-9]|5)|sonnet-5|fable)/.test(model);
+	return model.startsWith("claude-") && !/^claude-(\d|instant|haiku-4|sonnet-4(?!-[6-9]\b)|opus-4(?!-[5-9]\b))/.test(model);
 }
 
 /** Where each provider's API is. Ollama's is the user's own server (see ollamaUrl). */
@@ -251,11 +258,29 @@ export function anthropicAuth(apiKey: string): Record<string, string> {
 
 /** An OpenAI reasoning model, which takes reasoning_effort. */
 export function isOpenAIReasoning(model: string): boolean {
-	return /^(gpt-[5-9]|o\d)/.test(model);
+	return /^(gpt-([5-9]|\d\d)|o\d)/.test(model);
+}
+
+/** An OpenAI model that uses tools only through the Responses API: from GPT-6 on, Chat
+ * Completions refuses a request that carries them. */
+export function openAIToolsByResponses(model: string): boolean {
+	return /^gpt-([6-9]|\d\d)/.test(model);
+}
+
+/** A Gemini model that takes a thinking level: from Gemini 4 on, they think at length
+ * unless told how much, out of the same budget as the reply. */
+export function geminiTakesLevel(model: string): boolean {
+	return /^gemini-([4-9]|\d\d|helium)/.test(model);
+}
+
+/** The most a Gemini model may write. Those that think at length get the least Google
+ * advises for them, or the thinking leaves no room for the answer. */
+export function geminiRoom(model: string, tokens: number): number {
+	return geminiTakesLevel(model) ? Math.max(tokens, 32_768) : tokens;
 }
 
 /** The stop reason that means a reply was cut off by its token budget, by API shape. */
-export const CUT_OFF = { anthropic: "max_tokens", chat: "length", gemini: "MAX_TOKENS", ollama: "length" } as const;
+export const CUT_OFF = { anthropic: "max_tokens", chat: "length", responses: "max_output_tokens", gemini: "MAX_TOKENS", ollama: "length" } as const;
 
 /** What a model config can do, in one place: everything that differs by provider and
  * isn't how the request is spelled. */

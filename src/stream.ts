@@ -11,11 +11,12 @@
  * pane, a provider that is down), it throws `StreamUnavailable` before anything has been
  * written, and the caller asks the old way instead.
  */
-import { anthropicAuth, API_BASE, capabilities, CUT_OFF, isOpenAIReasoning, ollamaUrl, readsImages, type LLMConfig } from "./providers";
+import { anthropicAuth, API_BASE, capabilities, CUT_OFF, geminiRoom, geminiTakesLevel, isOpenAIReasoning, ollamaUrl, openAIToolsByResponses, readsImages, type LLMConfig } from "./providers";
 import type { ImageInput } from "./images";
 import { cloud } from "./cloud";
 
-export type StreamKind = "anthropic" | "chat" | "gemini" | "ollama";
+/** "responses" is OpenAI's Responses API, used where a chat has tools. */
+export type StreamKind = "anthropic" | "chat" | "responses" | "gemini" | "ollama";
 
 export interface StreamCall {
 	kind: StreamKind;
@@ -60,7 +61,7 @@ export function streamCall(cfg: LLMConfig, p: StreamPrompt, o: StreamOptions = {
 	const withImages = (texts: string[]): unknown[] => [...texts.map((text) => ({ type: "text", text })), ...images.map((i) => ({ type: "image_url", image_url: { url: dataUrl(i) } }))];
 	const messages: Array<{ role: string; content: unknown }> = [
 		{ role: "system", content: p.system },
-		{ role: "user", content: images.length && (cfg.provider === "openai" || cfg.provider === "custom") ? withImages([flat]) : flat },
+		{ role: "user", content: images.length && (cfg.provider === "openai" || cfg.provider === "deepseek" || cfg.provider === "custom") ? withImages([flat]) : flat },
 	];
 	const json = { "content-type": "application/json" };
 	switch (cfg.provider) {
@@ -139,7 +140,7 @@ export function streamCall(cfg: LLMConfig, p: StreamPrompt, o: StreamOptions = {
 				body: {
 					systemInstruction: { parts: [{ text: p.system }] },
 					contents: [{ role: "user", parts: [{ text: flat }, ...images.map((i) => ({ inlineData: { mimeType: i.mediaType, data: i.dataBase64 } }))] }],
-					generationConfig: { maxOutputTokens: p.maxTokens },
+					generationConfig: { maxOutputTokens: geminiRoom(cfg.model, p.maxTokens), ...(geminiTakesLevel(cfg.model) ? { thinkingConfig: { thinkingLevel: "MEDIUM" } } : {}) },
 				},
 			};
 		case "ollama":
@@ -183,7 +184,8 @@ export interface ToolSpec {
 
 /** One step of a conversation in which tools are used, in no provider's shape. */
 export type ToolMsg =
-	| { role: "assistant"; text: string; calls: ToolCall[] }
+	/** `own` is the step as the provider sent it, its reasoning included (see StreamResult). */
+	| { role: "assistant"; text: string; calls: ToolCall[]; own?: unknown[] }
 	| { role: "tool"; results: Array<{ id: string; content: string; failed?: boolean }> };
 
 /** The request for the next step of a conversation that may use tools: the prompt as
@@ -191,6 +193,7 @@ export type ToolMsg =
  * this way; the caller then answers without tools. */
 export function toolStreamCall(cfg: LLMConfig, p: StreamPrompt, steps: ToolMsg[], tools: ToolSpec[], o: StreamOptions = {}): StreamCall | null {
 	if (!capabilities(cfg).tools) return null;
+	if (cfg.provider === "openai" && openAIToolsByResponses(cfg.model)) return responsesCall(cfg, cfg.apiKey, p, steps, tools);
 	const call = streamCall(cfg, p, o);
 	if (!call || (call.kind !== "anthropic" && call.kind !== "chat")) return null;
 	const webSearch = !!o.webSearch && capabilities(cfg).webSearch;
@@ -202,7 +205,9 @@ export function toolStreamCall(cfg: LLMConfig, p: StreamPrompt, steps: ToolMsg[]
 			if (step.role === "assistant") {
 				messages.push({
 					role: "assistant",
-					content: [...(step.text ? [{ type: "text", text: step.text }] : []), ...step.calls.map((c) => ({ type: "tool_use", id: c.id, name: c.name, input: c.input }))],
+					// As it came where it can be: the model goes on from its own reasoning, and
+					// a step with only part of it is refused.
+					content: step.own ?? [...(step.text ? [{ type: "text", text: step.text }] : []), ...step.calls.map((c) => ({ type: "tool_use", id: c.id, name: c.name, input: c.input }))],
 				});
 			} else {
 				messages.push({
@@ -221,6 +226,8 @@ export function toolStreamCall(cfg: LLMConfig, p: StreamPrompt, steps: ToolMsg[]
 			messages.push({
 				role: "assistant",
 				content: step.text || null,
+				// DeepSeek refuses the next request without the reasoning that led here.
+				...(step.own?.length ? { reasoning_content: step.own.join("") } : {}),
 				tool_calls: step.calls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.input) } })),
 			});
 		} else {
@@ -230,9 +237,56 @@ export function toolStreamCall(cfg: LLMConfig, p: StreamPrompt, steps: ToolMsg[]
 	return call;
 }
 
+/** The same step asked of OpenAI's Responses API. Nothing is kept on OpenAI's side, so
+ * its reasoning comes back encrypted and is sent along with the next step. */
+function responsesCall(cfg: LLMConfig, apiKey: string, p: StreamPrompt, steps: ToolMsg[], tools: ToolSpec[]): StreamCall {
+	const images = readsImages(cfg) ? (p.images ?? []) : [];
+	const input: unknown[] = [
+		{
+			role: "user",
+			content: [
+				{ type: "input_text", text: p.cacheable ? `${p.cacheable}\n\n${p.rest}` : p.rest },
+				...images.map((i) => ({ type: "input_image", image_url: `data:${i.mediaType};base64,${i.dataBase64}` })),
+			],
+		},
+	];
+	for (const step of steps) {
+		if (step.role === "tool") {
+			for (const r of step.results) input.push({ type: "function_call_output", call_id: r.id, output: r.content });
+			continue;
+		}
+		input.push(...(step.own ?? [...(step.text ? [{ role: "assistant", content: step.text }] : []), ...step.calls.map(asFunctionCall)]));
+	}
+	return {
+		kind: "responses",
+		url: `${API_BASE.openai}/responses`,
+		headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+		body: {
+			model: cfg.model,
+			instructions: p.system,
+			input,
+			tools: tools.map((t) => ({ type: "function", name: t.name, description: t.description, parameters: t.input, strict: false })),
+			reasoning: { effort: "medium" },
+			max_output_tokens: p.maxTokens,
+			stream: true,
+			store: false,
+			include: ["reasoning.encrypted_content"],
+		},
+	};
+}
+
+const asFunctionCall = (c: ToolCall): Record<string, unknown> => ({ type: "function_call", call_id: c.id, name: c.name, arguments: JSON.stringify(c.input) });
+
 /** What one piece of a stream said. */
 export interface StreamPiece {
 	text?: string;
+	/** A new message begins: what it says is its own paragraph. */
+	newMessage?: boolean;
+	/** Part of the reply in the provider's own shape: a block or item that has begun or is
+	 * whole, or what is added to one. */
+	own?: { index: number; block?: Record<string, unknown>; delta?: Record<string, unknown> };
+	/** DeepSeek's reasoning, which it wants back. */
+	reasoning?: string;
 	callParts?: CallPart[];
 	truncated?: boolean;
 	/** The provider reported a failure inside the stream. */
@@ -265,6 +319,8 @@ export function readPiece(kind: StreamKind, payload: unknown): StreamPiece {
 			if (j.type === "content_block_delta" && delta?.type === "text_delta") piece.text = str(delta.text);
 			const index = typeof j.index === "number" ? j.index : 0;
 			const block = obj(j.content_block);
+			if (j.type === "content_block_start" && block) piece.own = { index, block };
+			if (j.type === "content_block_delta" && delta) piece.own = { index, delta };
 			if (j.type === "content_block_start" && block?.type === "tool_use") piece.callParts = [{ index, id: str(block.id), name: str(block.name) }];
 			if (j.type === "content_block_delta" && delta?.type === "input_json_delta") piece.callParts = [{ index, args: str(delta.partial_json) }];
 			if (j.type === "message_delta") {
@@ -284,6 +340,8 @@ export function readPiece(kind: StreamKind, payload: unknown): StreamPiece {
 			const choice = obj(Array.isArray(j.choices) ? j.choices[0] : null);
 			const text = str(obj(choice?.delta)?.content) || str(obj(choice?.message)?.content);
 			if (text) piece.text = text;
+			const reasoning = str(obj(choice?.delta)?.reasoning_content) || str(obj(choice?.message)?.reasoning_content);
+			if (reasoning) piece.reasoning = reasoning;
 			if (choice?.finish_reason === CUT_OFF.chat) piece.truncated = true;
 			const asked = obj(choice?.delta)?.tool_calls ?? obj(choice?.message)?.tool_calls;
 			if (Array.isArray(asked)) {
@@ -296,6 +354,32 @@ export function readPiece(kind: StreamKind, payload: unknown): StreamPiece {
 					if (str(fn?.arguments)) part.args = str(fn?.arguments);
 					return part;
 				});
+			}
+			break;
+		}
+		case "responses": {
+			const index = typeof j.output_index === "number" ? j.output_index : 0;
+			const item = obj(j.item);
+			if (j.type === "error") piece.error = str(j.message) || piece.error || "The provider reported an error.";
+			if (j.type === "response.output_text.delta" || j.type === "response.refusal.delta") piece.text = str(j.delta);
+			if (j.type === "response.output_item.added" && item?.type === "message") piece.newMessage = true;
+			if (j.type === "response.output_item.added" && item?.type === "function_call") piece.callParts = [{ index, id: str(item.call_id), name: str(item.name) }];
+			if (j.type === "response.function_call_arguments.delta") piece.callParts = [{ index, args: str(j.delta) }];
+			if (j.type === "response.output_item.done" && item) piece.own = { index, block: item };
+			// The closing event holds the whole response; one that wasn't streamed is one.
+			const response = j.object === "response" ? j : obj(j.response);
+			if (response?.status === "failed") piece.error = str(obj(response.error)?.message) || "The provider reported an error.";
+			if (response?.status === "incomplete") {
+				if (obj(response.incomplete_details)?.reason === CUT_OFF.responses) piece.truncated = true;
+				else piece.error = "The model declined this request (safety refusal).";
+			}
+			if (response === j && Array.isArray(j.output)) {
+				const items = j.output.map(obj);
+				piece.text = items
+					.filter((i) => i?.type === "message" && Array.isArray(i.content))
+					.map((i) => (i?.content as unknown[]).map((c) => str(obj(c)?.text) || str(obj(c)?.refusal)).join(""))
+					.join("\n\n");
+				piece.callParts = items.flatMap((i, n) => (i?.type === "function_call" ? [{ index: n, id: str(i.call_id), name: str(i.name), args: str(i.arguments) }] : []));
 			}
 			break;
 		}
@@ -345,6 +429,71 @@ export interface StreamResult {
 	truncated: boolean;
 	/** The tools the model asked for, in order. Empty for a plain reply. */
 	calls: ToolCall[];
+	/** With calls, the reply in the provider's own shape, to send back with what came of
+	 * them: Anthropic's blocks, OpenAI's items, or DeepSeek's reasoning. Left out where
+	 * the provider needs nothing beyond the text and the calls. */
+	own?: unknown[];
+}
+
+/** The provider's own blocks, put together from a stream. */
+class OwnReply {
+	private blocks = new Map<number, Record<string, unknown>>();
+	private reasoning = "";
+
+	note(piece: StreamPiece): void {
+		this.reasoning += piece.reasoning ?? "";
+		if (!piece.own) return;
+		const { index, block, delta } = piece.own;
+		if (block) this.blocks.set(index, { ...block });
+		const b = this.blocks.get(index);
+		if (!b || !delta) return;
+		if (delta.type === "text_delta") b.text = str(b.text) + str(delta.text);
+		if (delta.type === "thinking_delta") b.thinking = str(b.thinking) + str(delta.thinking);
+		if (delta.type === "signature_delta") b.signature = str(b.signature) + str(delta.signature);
+		if (delta.type === "citations_delta") b.citations = [...(Array.isArray(b.citations) ? (b.citations as unknown[]) : []), delta.citation];
+		if (delta.type === "input_json_delta") b.input = (typeof b.input === "string" ? b.input : "") + str(delta.partial_json);
+	}
+
+	/** The whole reply, for a server that didn't stream it. */
+	whole(kind: StreamKind, payload: unknown): void {
+		const list = kind === "anthropic" ? obj(payload)?.content : kind === "responses" ? obj(payload)?.output : null;
+		if (Array.isArray(list)) list.forEach((b, index) => obj(b) && this.blocks.set(index, { ...obj(b) }));
+	}
+
+	/** Every call Grill answers is in it, and in the words Grill read: an answer to a call
+	 * that isn't there is refused. */
+	finish(kind: StreamKind, calls: ToolCall[], keepReasoning: boolean): Pick<StreamResult, "own"> {
+		const own = this.assembled(kind, calls, keepReasoning);
+		return own ? { own } : {};
+	}
+
+	private assembled(kind: StreamKind, calls: ToolCall[], keepReasoning: boolean): unknown[] | undefined {
+		if (!calls.length) return undefined;
+		if (kind === "chat") return keepReasoning && this.reasoning ? [this.reasoning] : undefined;
+		if (!this.blocks.size) return undefined;
+		const blocks = [...this.blocks.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => b);
+		if (kind === "responses") {
+			const out = blocks.filter((b) => b.type !== "function_call" || calls.some((c) => c.id === b.call_id));
+			for (const c of calls) {
+				const at = out.findIndex((b) => b.type === "function_call" && b.call_id === c.id);
+				if (at < 0) out.push(asFunctionCall(c));
+				else if ("__unreadable" in c.input) out[at] = asFunctionCall(c);
+			}
+			return out;
+		}
+		return blocks
+			.filter((b) => b.type !== "text" || str(b.text))
+			.map((b) => {
+				const call = b.type === "tool_use" ? calls.find((c) => c.id === b.id) : undefined;
+				if (call) return { ...b, input: call.input };
+				if (typeof b.input !== "string") return b;
+				try {
+					return { ...b, input: JSON.parse(b.input || "{}") as unknown };
+				} catch {
+					return { ...b, input: {} };
+				}
+			});
+	}
 }
 
 /** Put the parts of each tool call together. A call whose arguments don't parse is
@@ -398,7 +547,10 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 	let text = "";
 	let truncated = false;
 	const parts = new Map<number, { id: string; name: string; args: string }>();
+	const own = new OwnReply();
+	const keepReasoning = call.url.startsWith(API_BASE.deepseek);
 	const note = (piece: StreamPiece): void => {
+		own.note(piece);
 		for (const part of piece.callParts ?? []) {
 			// The input of a tool the provider runs itself (its web search) comes in the
 			// same pieces as a tool call, under a block never started as one: not Grill's.
@@ -423,6 +575,7 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 		if (piece.error) throw new Error(piece.error);
 		if (piece.truncated) truncated = true;
 		note(piece);
+		if (piece.newMessage && text.trim()) text = `${text.trimEnd()}\n\n`;
 		if (piece.text) {
 			text += piece.text;
 			run.onText(shown());
@@ -446,13 +599,16 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 		const type = resp.headers.get("content-type") ?? "";
 		if (!resp.body || !/event-stream|ndjson/.test(type)) {
 			// Answered, but whole. It has been paid for, so it is used, not asked again.
-			const whole = readPiece(call.kind, await resp.json().catch(() => null));
+			const payload: unknown = await resp.json().catch(() => null);
+			const whole = readPiece(call.kind, payload);
+			own.whole(call.kind, payload);
 			if (whole.error) throw new Error(whole.error);
 			note(whole);
 			if (!whole.text && !parts.size) throw new StreamUnavailable("an empty reply");
 			text = whole.text ?? "";
 			if (text) run.onText(shown());
-			return { text: shown(), truncated: !!whole.truncated, calls: assemble(parts) };
+			const calls = assemble(parts);
+			return { text: shown(), truncated: !!whole.truncated, calls, ...own.finish(call.kind, calls, keepReasoning) };
 		}
 		const reader = resp.body.getReader();
 		const decoder = new TextDecoder();
@@ -478,7 +634,7 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 		}
 		const calls = assemble(parts);
 		if (!shown() && !calls.length) throw new StreamUnavailable("an empty reply");
-		return { text: shown(), truncated, calls };
+		return { text: shown(), truncated, calls, ...own.finish(call.kind, calls, keepReasoning) };
 	} finally {
 		window.clearTimeout(timer);
 		run.signal?.removeEventListener("abort", left);

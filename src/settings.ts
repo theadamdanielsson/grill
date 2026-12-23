@@ -7,7 +7,7 @@ import { localEmbedModel } from "./embed-local";
 import type { ColorMode, NumberMode } from "./mapview";
 import { OLLAMA_DEFAULT_URL, PROVIDERS, type ProviderId } from "./providers";
 import { DEFAULT_FOLDER } from "./recordpaths";
-import { CLAUDE_MODEL_ALIASES, CLAUDE_MODELS } from "./selection";
+import { CLAUDE_MODEL_ALIASES } from "./selection";
 import type { StudyIntensity } from "./settingstools";
 import { readLegacyFlags, RERUN_ON_RESTORE } from "./migrations";
 
@@ -330,8 +330,9 @@ const SETTINGS: { [K in keyof GrillSettings]: Field<GrillSettings[K]> } = {
 		default: () => "",
 		read: (v) => {
 			if (typeof v !== "string") return undefined;
-			const id = CLAUDE_MODEL_ALIASES[v] ?? v;
-			return CLAUDE_MODELS.some((m) => m.id === id) ? id : undefined;
+			// Any id is kept: Claude Code gets models this Grill has never heard of.
+			const id = CLAUDE_MODEL_ALIASES[v] ?? v.trim();
+			return /^[\w.:/@[\]-]{0,200}$/.test(id) && !id.startsWith("-") ? id : undefined;
 		},
 	},
 	codexPath: text(),

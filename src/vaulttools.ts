@@ -414,7 +414,7 @@ export async function runToolChat(chat: ToolChat): Promise<ToolChatResult> {
 			said = `${said}${said ? "\n\n" : ""}That change is too long for me to make in one go. Ask for it a part at a time.`;
 			break;
 		}
-		steps.push({ role: "assistant", text: got.text, calls: got.calls });
+		steps.push({ role: "assistant", text: got.text, calls: got.calls, ...(got.own ? { own: got.own } : {}) });
 		const results: Array<{ id: string; content: string; failed?: boolean }> = [];
 		for (const call of got.calls) {
 			if (chat.signal?.aborted) throw new DOMException("Stopped.", "AbortError");
