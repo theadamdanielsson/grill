@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+- **Security: a vault's own Claude Code or Codex setup is asked about first.** A vault
+  with a `.claude` or `.codex` folder, or `.mcp.json`, could start programs on your
+  computer when Chat ran in it. Grill now asks before using that setup. If you say no,
+  the program answers with your own setup only. Codex no longer records a vault as
+  trusted because Chat was set to Auto.
+- **Security: Auto asks before anything is sent out.** Reading a web page, or using a
+  server's tool that can change something, now shows the card at Auto too.
+- The card says when a file is outside the vault, and shows what a server's tool was given.
+- A page Chat reads can't lead to your own computer or network. On desktop this now
+  covers redirects, and names that point there.
+- If you used Codex in Chat at Auto before this version, Codex may still list the vault
+  as trusted. To undo that, delete the vault's `[projects."…"]` entry from
+  `~/.codex/config.toml`. Leave it if you trust the vault.
+
 ## 8.10.0
 
 - **Grill Cloud is where first run starts.** The first screen has one button, Start

@@ -424,7 +424,8 @@ export async function runToolChat(chat: ToolChat): Promise<ToolChatResult> {
 			if (extra) {
 				if (extra.changes(call.name) && chat.level === "plan") {
 					outcome = fail("Plan level: nothing may be changed. Say what you would do with this tool instead.");
-				} else if (extra.changes(call.name) && chat.level === "safe" && !allowed.has(call.name)) {
+				// Asked at Auto too: Auto is leave to edit notes, not to send them anywhere.
+				} else if (extra.changes(call.name) && !allowed.has(call.name)) {
 					const detail = JSON.stringify(call.input, null, 2);
 					const answer = await chat.ask({
 						tool: call.name,

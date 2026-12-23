@@ -29,7 +29,9 @@ export const HOME_RECORD_SEGMENTS = [".grill", "record"] as const;
  * exams set. Anything missing or malformed reads as the default. */
 export function readPluginSettings(data: unknown): { folder: string; exams: Exam[] } {
 	const s = (data as { settings?: { folder?: unknown; exams?: unknown } } | null)?.settings;
-	const folder = typeof s?.folder === "string" && s.folder.trim() ? s.folder.trim().replace(/^\/+|\/+$/g, "") : DEFAULT_FOLDER;
+	const named = typeof s?.folder === "string" ? s.folder.trim().replace(/^\/+|\/+$/g, "") : "";
+	// The settings file comes with the vault: a name that leads out of it is not used.
+	const folder = named && !named.split(/[\\/]/).includes("..") ? named : DEFAULT_FOLDER;
 	const raw: unknown[] = Array.isArray(s?.exams) ? s.exams : [];
 	const exams = raw.filter((e): e is Exam => !!e && Array.isArray((e as Exam).folders) && typeof (e as Exam).date === "string" && !!examDay((e as Exam).date));
 	return { folder, exams };

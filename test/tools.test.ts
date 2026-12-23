@@ -259,8 +259,74 @@ test("only tool inputs every provider takes are offered, and addresses on this c
 	assert.equal(acceptedShape({ anyOf: [{ type: "object" }] }), false);
 	assert.equal(acceptedShape({ type: "string" }), false);
 	const { privateHost } = await import("../src/web");
-	for (const h of ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.1", "172.20.0.1", "169.254.1.1", "[::1]", "printer.local", "::ffff:7f00:1", "[::ffff:192.168.0.1]"]) assert.equal(privateHost(h), true, h);
-	for (const h of ["example.com", "8.8.8.8", "172.32.0.1"]) assert.equal(privateHost(h), false, h);
+	for (const h of ["localhost", "127.0.0.1", "10.0.0.5", "192.168.1.1", "172.20.0.1", "169.254.1.1", "[::1]", "printer.local", "::ffff:7f00:1", "[::ffff:192.168.0.1]", "localhost.", "[fe90::1]", "[::7f00:1]", "[64:ff9b::7f00:1]", "[2002:7f00:1::]", "[ff02::1]", "router", "nas.lan", "x.home.arpa", "198.18.0.1", "224.0.0.1", "192.0.0.1"]) assert.equal(privateHost(h), true, h);
+	for (const h of ["example.com", "8.8.8.8", "172.32.0.1", "example.com.", "[2606:4700::1111]", "192.0.2.1", "home.example.com"]) assert.equal(privateHost(h), false, h);
+});
+
+test("a page is read only from addresses that were checked, through every redirect", async () => {
+	const http = await import("node:http");
+	const zlib = await import("node:zlib");
+	const { fetchPage } = await import("../src/web");
+	const { resolvedPrivate } = await import("../src/webfetch");
+	for (const a of ["127.0.0.1", "192.168.1.1", "::1", "fe80::1", "64:ff9b::7f00:1", "::ffff:10.0.0.1"]) assert.equal(resolvedPrivate(a), true, a);
+	for (const a of ["93.184.216.34", "198.18.0.7", "64:ff9b::5db8:d822", "2606:4700::1111"]) assert.equal(resolvedPrivate(a), false, a);
+
+	const asked: string[] = [];
+	const server = http.createServer((q, r) => {
+		asked.push(`${q.headers.host?.split(":")[0]}${q.url}`);
+		const to = (location: string): void => void r.writeHead(302, { location }).end();
+		if (q.url === "/go") return to("/page");
+		if (q.url === "/loop") return to("/loop");
+		if (q.url === "/inside") return to("http://127.0.0.1:1/secret");
+		if (q.url === "/inside-name") return to("http://rebind.test/secret");
+		if (q.url === "/file") return to("file:///etc/passwd");
+		if (q.url === "/gone") return void r.writeHead(404).end("no");
+		if (q.url === "/image") return void r.writeHead(200, { "content-type": "image/png" }).end("x");
+		if (q.url === "/big") return void r.writeHead(200, { "content-type": "text/plain", "content-encoding": "gzip" }).end(zlib.gzipSync(Buffer.alloc(30_000_000, 97)));
+		if (q.url === "/latin") return void r.writeHead(200, { "content-type": "text/html; charset=iso-8859-1" }).end(Buffer.from("<p>caf\xe9</p>", "latin1"));
+		if (q.url === "/cut" || q.url === "/cut-gzip") {
+			r.writeHead(200, { "content-type": "text/plain", "content-length": "100", ...(q.url === "/cut" ? {} : { "content-encoding": "gzip" }) });
+			r.write(q.url === "/cut" ? "half" : zlib.gzipSync("half").subarray(0, 12));
+			return void setTimeout(() => r.destroy(), 20);
+		}
+		r.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip" }).end(zlib.gzipSync("<p>Hello</p>"));
+	});
+	await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+	const port = (server.address() as { port: number }).port;
+	// Where each name leads. An address that passes the check is then served from here.
+	const names: Record<string, string[]> = { "site.test": ["93.184.216.34"], "rebind.test": ["127.0.0.1"], "mixed.test": ["93.184.216.34", "10.0.0.1"] };
+	type Done = (e: Error | null, a?: unknown, family?: number) => void;
+	type Lookup = (host: string, o: { all?: boolean }, done: Done) => void;
+	const need = (m: string): unknown => {
+		if (m === "zlib") return zlib;
+		if (m === "dns") return { lookup: (h: string, _o: object, done: Done) => done(null, names[h].map((address) => ({ address, family: 4 }))) };
+		assert.equal(m, "http");
+		return {
+			request: (u: URL, o: { lookup: Lookup }, h: never) => {
+				const here: Lookup = (host, lo, done) =>
+					o.lookup(host, lo, (e) => (e ? done(e) : lo.all ? done(null, [{ address: "127.0.0.1", family: 4 }]) : done(null, "127.0.0.1", 4)));
+				return http.request(u, { ...o, port, lookup: here as never }, h);
+			},
+		};
+	};
+	const get = (path: string, host = "site.test") => fetchPage(`http://${host}${path}`, need);
+	try {
+		assert.deepEqual(await get("/go"), { content: "http://site.test/page\n\nHello" });
+		assert.match((await get("/latin")).content, /café/);
+		assert.match((await get("/big")).content, /Cut short: 5202880 more/);
+		for (const p of ["/loop", "/file", "/gone", "/image", "/cut", "/cut-gzip"]) assert.equal((await get(p)).failed, true, p);
+		asked.length = 0;
+		for (const [path, host] of [["/inside", "site.test"], ["/inside-name", "site.test"], ["/", "rebind.test"], ["/", "mixed.test"]]) {
+			const r = await get(path, host);
+			assert.equal(r.failed, true, host + path);
+			assert.match(r.content, /local network are not read/);
+		}
+		// Only the two redirects were asked for, and nothing they led to.
+		assert.deepEqual(asked, ["site.test/inside", "site.test/inside-name"]);
+	} finally {
+		server.closeAllConnections();
+		server.close();
+	}
 });
 
 test("a tool that reaches beyond the device is asked about every time", async () => {

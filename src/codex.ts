@@ -15,7 +15,7 @@
 import type { ToolSpec } from "./stream";
 import type { ToolRunner } from "./loopback";
 import { isRecordTool, recordToolLine } from "./recordtools";
-import { AgentEvent, AgentLevel, AgentResult, PermissionAnswer, PermissionAsk } from "./agent";
+import { AgentEvent, AgentLevel, AgentResult, outside, PermissionAnswer, PermissionAsk } from "./agent";
 import { findInstalled, HANDSHAKE_MS, IDLE_MS, idleWatch, need, NOT_STARTED, openLineWire, quietError, rpcPeer, type LineWire, SIGNED_OUT } from "./wire";
 
 type Loose = Record<string, unknown>;
@@ -57,6 +57,8 @@ export interface CodexRun {
 	images?: { mediaType: string; dataBase64: string }[];
 	/** JSON Schema the final answer must match (turn/start's outputSchema). */
 	outputSchema?: Record<string, unknown>;
+	/** Codex settings for this conversation alone: whether the folder is trusted. */
+	config?: Record<string, unknown> | null;
 }
 
 /** The namespace Grill's dynamic tools are listed under. */
@@ -152,12 +154,14 @@ export async function runCodexTurn(run: CodexRun, wire: CodexWire): Promise<Agen
 			const changes = announced.get(str(params.itemId)) ?? [];
 			const lines = changes.map((c) => diffLines(c.diff));
 			const files = changes.map((c) => leaf(c.path)).filter(Boolean);
+			const away = changes.filter((c) => outside(c.path, run.cwd)).map((c) => c.path);
+			const reason = lines.some((l) => l.removed.length || l.added.length) ? "" : str(params.reason);
 			const a = await run.ask({
 				tool: "Edit",
-				title: files.length ? `Edit ${files.slice(0, 3).join(", ")}` : "Edit a file",
+				title: files.length ? `Edit ${files.slice(0, 3).join(", ")}${files.length > 3 ? ` and ${files.length - 3} more` : ""}` : "Edit a file",
 				removed: lines.flatMap((l) => l.removed),
 				added: lines.flatMap((l) => l.added),
-				detail: lines.some((l) => l.removed.length || l.added.length) ? "" : str(params.reason),
+				detail: [away.length ? `Outside the vault: ${away.join(", ")}` : "", reason].filter(Boolean).join("\n"),
 				always: "Always allow edits in this chat",
 			});
 			return peer.answer(id, { decision: DECISION[a] });
@@ -232,7 +236,7 @@ export async function runCodexTurn(run: CodexRun, wire: CodexWire): Promise<Agen
 		await peer.request("initialize", { clientInfo: { name: "grill", version: "1.0.0" }, capabilities: { experimentalApi: true } });
 		peer.notify("initialized");
 		const policy = codexPolicy(run.level);
-		const config = { cwd: run.cwd, approvalPolicy: policy.approvalPolicy, approvalsReviewer: "user", sandbox: policy.sandbox, ...(run.model ? { model: run.model } : {}) };
+		const config = { cwd: run.cwd, approvalPolicy: policy.approvalPolicy, approvalsReviewer: "user", sandbox: policy.sandbox, ...(run.model ? { model: run.model } : {}), ...(run.config ? { config: run.config } : {}) };
 		const tools = run.tools ? { dynamicTools: run.tools.specs.map((t) => ({ namespace: CODEX_TOOL_NAMESPACE, name: t.name, description: t.description, inputSchema: t.input })) } : {};
 		const opened = await peer.request<Loose>(threadId ? "thread/resume" : "thread/start", threadId ? { threadId, ...config } : { ...config, ...tools });
 		threadId = str(obj(opened?.thread)?.id) || threadId;

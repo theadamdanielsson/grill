@@ -210,3 +210,17 @@ test("a Codex that never answers is given up on, with a reason, instead of waite
 	t.mock.timers.tick(60_000);
 	await assert.rejects(run, /Codex said nothing for 1 minute, so Grill stopped waiting/);
 });
+
+test("the card for a change names every file outside the vault in full", async () => {
+	const asked: PermissionAsk[] = [];
+	const s = server(async (c) => {
+		const changes = ["/vault/A.md", "/vault/B.md", "/vault/C.md", "/Users/a/.zshrc"].map((path) => ({ path, diff: "@@ -1 +1 @@\n-old\n+new" }));
+		c.say("item/started", { item: { type: "fileChange", id: "f1", changes } });
+		await c.ask("item/fileChange/requestApproval", { threadId: "th_new", turnId: "tu_1", itemId: "f1" });
+		c.say("item/agentMessage/delta", { delta: "Done." });
+		finish(c);
+	});
+	await runCodexTurn(base({ ask: async (r) => (asked.push(r), "deny") }), s.wire);
+	assert.equal(asked[0].title, "Edit A.md, B.md, C.md and 1 more");
+	assert.equal(asked[0].detail, "Outside the vault: /Users/a/.zshrc");
+});

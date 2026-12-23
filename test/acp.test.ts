@@ -170,6 +170,7 @@ test("answers map onto the options the agent offered", () => {
 	assert.equal(pickOption(opts, "deny"), "c");
 	assert.equal(pickOption([{ optionId: "x", kind: "allow_once" }], "always"), "x");
 	assert.equal(pickOption([{ optionId: "x", kind: "allow_once" }], "deny"), null);
+	assert.equal(pickOption([{ optionId: "x", kind: "allow_always" }, { optionId: "n", kind: "reject_once" }], "once"), "n");
 });
 
 test("Plan puts the session in the agent's own plan mode; a picked model is set", async () => {

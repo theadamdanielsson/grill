@@ -356,8 +356,13 @@ async function desktopReturn(accept: (p: URLSearchParams) => boolean): Promise<R
 	let got: (p: URLSearchParams) => void = () => {};
 	const code = new Promise<URLSearchParams>((ok) => (got = ok));
 	const server = http.createServer((q, r) => {
-		const u = new URL(q.url ?? "/", "http://127.0.0.1");
-		if (u.pathname !== "/callback") {
+		let u: URL | null = null;
+		try {
+			u = new URL(q.url ?? "/", "http://127.0.0.1");
+		} catch {
+			// Not an address: answered like any other that isn't the way back.
+		}
+		if (u?.pathname !== "/callback") {
 			r.writeHead(404, {});
 			r.end("");
 			return;

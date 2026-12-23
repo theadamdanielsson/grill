@@ -69,6 +69,7 @@ import { aboutTheVault, compactAt, learnContext, learnRecord, namesANote, parseL
 import { safeDiagram, safeMarkdown } from "./safemd";
 import { streamDrawer, type StreamDrawer } from "./streamdraw";
 import { activitySummary, AgentEvent, agentBrief, AGENT_LEVELS, claudeCommands, PermissionAnswer, PermissionAsk, runAgent } from "./agent";
+import { codexTrust, setupToAsk, type SetupOwner } from "./foldertrust";
 import type { VaultPort } from "./vaulttools";
 import { applyIntensity, type SettingsPort } from "./settingstools";
 import { RECORD_RULES, RECORD_TOOLS, runRecordQuery, type RecordPort, type StudyOffer } from "./recordtools";
@@ -1935,13 +1936,49 @@ export class SessionView extends ItemView {
 	private claudeCommandList: Array<{ name: string; description: string }> | null = null;
 	private claudeCommandsAsked = false;
 
+	/** Programs told no about this vault's setup since the pane opened: not asked again. */
+	private setupRefused = new Set<SetupOwner>();
+
+	private setupStore(): { loadLocalStorage?: (k: string) => unknown; saveLocalStorage?: (k: string, v: unknown) => void } {
+		return this.app as unknown as ReturnType<SessionView["setupStore"]>;
+	}
+
+	/** Whether this program may use the setup the vault carries, without asking. A yes is
+	 * kept on this device, never in the vault, which could otherwise bring its own. */
+	private setupAllowed(owner: SetupOwner, base: string): boolean {
+		return this.setupStore().loadLocalStorage?.(`grill-vault-setup-${owner}`) === true || !setupToAsk(owner, base).length;
+	}
+
+	private async askSetup(owner: SetupOwner, base: string, ask: (req: PermissionAsk) => Promise<PermissionAnswer>): Promise<boolean> {
+		if (this.setupAllowed(owner, base)) return true;
+		if (this.setupRefused.has(owner)) return false;
+		const name = owner === "claude" ? "Claude Code" : "Codex";
+		const answer = await ask({
+			tool: "Setup",
+			title: `Use the ${name} setup in this vault`,
+			removed: [],
+			added: [],
+			detail: `This vault has its own ${name} setup (${setupToAsk(owner, base).join(", ")}). It can run programs on this computer. Allow it only if you wrote it or trust who did. If you deny it, ${name} still answers, with your own setup only.`,
+			always: "Always allow in this vault",
+			alwaysSaid: "Allowed in this vault",
+			denySaid: "Denied. Using your own setup only",
+		});
+		if (answer === "deny") this.setupRefused.add(owner);
+		if (answer === "always") {
+			this.setupStore().saveLocalStorage?.(`grill-vault-setup-${owner}`, true);
+			// The commands listed so far left out the vault's own.
+			this.claudeCommandsAsked = false;
+		}
+		return answer !== "deny";
+	}
+
 	private loadClaudeCommands(): void {
 		if (this.claudeCommandsAsked || this.plugin.data.settings.chatEngine !== "claudecode") return;
 		const program = this.agentProgram();
 		const base = (this.app.vault.adapter as { getBasePath?: () => string }).getBasePath?.();
 		if (!program || !base) return;
 		this.claudeCommandsAsked = true;
-		void claudeCommands(program, base).then((list) => (this.claudeCommandList = list));
+		void claudeCommands(program, base, this.setupAllowed("claude", base)).then((list) => (this.claudeCommandList = list));
 	}
 
 	private promptsMenu(at: HTMLElement, use: (text: string) => void): void {
@@ -2532,8 +2569,8 @@ export class SessionView extends ItemView {
 					};
 					const once = row.createEl("button", { cls: "mod-cta", text: "Allow once", attr: { type: "button" } });
 					once.onclick = () => decide("once", "Allowed");
-					if (req.always) row.createEl("button", { text: req.always, attr: { type: "button" } }).onclick = () => decide("always", "Allowed for this chat");
-					row.createEl("button", { text: "Deny", attr: { type: "button" } }).onclick = () => decide("deny", "Denied. Nothing was changed");
+					if (req.always) row.createEl("button", { text: req.always, attr: { type: "button" } }).onclick = () => decide("always", req.alwaysSaid ?? "Allowed for this chat");
+					row.createEl("button", { text: "Deny", attr: { type: "button" } }).onclick = () => decide("deny", req.denySaid ?? "Denied. Nothing was changed");
 					// Leaving the conversation with a card open is a no.
 					live.signal.addEventListener("abort", () => answer("deny"), { once: true });
 					keepInView(card);
@@ -2833,13 +2870,16 @@ export class SessionView extends ItemView {
 		const pictures = imagePaths(this.app, L.turns[L.turns.length - 1]?.text ?? "", L.note.path);
 		const shown = pictures.length ? `${text}\n\n(Pictures in this message, as files in the vault to look at: ${pictures.join(", ")})` : text;
 		const prompt = before.length ? `${handoverText(before)}\n\nNow, the user says:\n${shown}` : shown;
+		// opencode is started with the vault's own setup switched off (see opencode.ts).
+		const vaultSetup = s.chatEngine === "opencode" ? false : await this.askSetup(s.chatEngine === "codex" ? "codex" : "claude", base, ui.ask);
+		if (live.signal.aborted) throw new DOMException("Stopped.", "AbortError");
 		const shared = { prompt, cwd: base, program, level: s.agentLevel, resume: L.agentSession, signal: live.signal, onEvent: ui.onEvent, ask: ui.ask };
 		// opencode reaches them over MCP, at a route that lasts as long as this turn.
 		const route = s.chatEngine === "opencode" ? await this.plugin.toolServer().open(RECORD_TOOLS, tools.call).catch(() => null) : null;
 		try {
 			const result =
 				s.chatEngine === "codex"
-					? await runCodex({ ...shared, brief: withRules, tools, model: s.codexModel })
+					? await runCodex({ ...shared, brief: withRules, tools, model: s.codexModel, config: codexTrust(base, vaultSetup) })
 					: s.chatEngine === "opencode"
 						? await runAcp({
 								...shared,
@@ -2853,6 +2893,7 @@ export class SessionView extends ItemView {
 						: await runAgent({
 								...shared,
 								append: brief,
+								vaultSetup,
 								record: this.recordPort(),
 								beforeChange: (at) => (at.startsWith(`${base}/`) ? this.keepBefore(at.slice(base.length + 1)) : Promise.resolve()),
 								...(s.claudeModel ? { model: s.claudeModel } : {}),

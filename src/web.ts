@@ -2,8 +2,8 @@
  * The web for Chat on Grill Cloud and a key of one's own: `fetch_url` reads a page, on
  * any provider; searching is the provider's own (see stream.ts's `webSearch`).
  */
-import { requestUrl } from "obsidian";
 import type { ToolCall, ToolSpec } from "./stream";
+import { getChecked, getPlain, isText, Refused, type Need } from "./webfetch";
 
 const PAGE_CHARS = 40_000;
 
@@ -43,13 +43,20 @@ export function pageText(html: string): string {
 }
 
 /** This computer and the local network: services there (a note server, a router) are
- * not the web, and a page must not be able to send the model to them. Checked on the
- * address as written: a name that resolves to such an address, or a page that redirects
- * to one, is not caught, since Obsidian's request does not say where it went. */
+ * not the web, and a page must not be able to send the model to them. This checks an
+ * address as written; webfetch.ts also checks what a name leads to. */
 export function privateHost(host: string): boolean {
-	const h = host.toLowerCase().replace(/^\[|\]$/g, "");
-	if (h === "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal") || h === "0.0.0.0" || h === "::" || h === "::1") return true;
-	if (/^(fc|fd|fe80)/.test(h) && h.includes(":")) return true;
+	// A dot at the end changes nothing about where a name leads.
+	const h = host.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+	if (h.includes(":")) {
+		// Only 2000::/3 is the public internet; the rest is this computer, the local
+		// network or reserved, apart from an IPv4 address written as IPv6 (below).
+		// 2002: and 64:ff9b: carry an IPv4 address inside them, and no web page needs them.
+		if (!/^::ffff:/.test(h)) return !/^[23][0-9a-f]{3}:/.test(h) || h.startsWith("2002:");
+	} else if (!h.includes(".")) {
+		// A name with no dot is one on the local network (a router, a NAS).
+		return true;
+	} else if (/\.(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/.test(h)) return true;
 	// An IPv4 address written as IPv6 (::ffff:7f00:1 is 127.0.0.1).
 	const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(h);
 	if (mapped) {
@@ -61,29 +68,29 @@ export function privateHost(host: string): boolean {
 	const ip = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(h);
 	if (!ip) return false;
 	const [a, b] = [Number(ip[1]), Number(ip[2])];
-	return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+	return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0 && Number(ip[3]) === 0) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
 }
 
 export const fetchedUrl = (call: ToolCall): string => (typeof call.input.url === "string" ? call.input.url.trim() : "");
 
+const desktopNeed = (): Need | null => (window as unknown as { require?: Need }).require ?? null;
+
 /** Do what `fetch_url` asks. */
-export async function fetchPage(url: string): Promise<{ content: string; failed?: boolean }> {
+export async function fetchPage(url: string, need: Need | null = desktopNeed()): Promise<{ content: string; failed?: boolean }> {
 	let u: URL;
 	try {
 		u = new URL(url);
 	} catch {
 		return { content: "That isn't a web address.", failed: true };
 	}
-	if (u.protocol !== "https:" && u.protocol !== "http:") return { content: "Only http and https addresses can be read.", failed: true };
-	if (privateHost(u.hostname)) return { content: "Addresses on this computer or its local network are not read.", failed: true };
 	try {
-		const r = await requestUrl({ url: u.toString(), method: "GET", headers: { accept: "text/html,text/plain,application/json;q=0.9,*/*;q=0.5" }, throw: false });
+		const r = await (need ? getChecked(u, need) : getPlain(u));
 		if (r.status >= 400) return { content: `The page answered with status ${r.status}.`, failed: true };
-		const type = (r.headers["content-type"] ?? r.headers["Content-Type"] ?? "").toLowerCase();
-		if (type && !/text|json|xml|javascript/.test(type)) return { content: `That address is not a page of text (${type}).`, failed: true };
-		const text = /html|xml/.test(type) || /^\s*</.test(r.text) ? pageText(r.text) : r.text;
-		return { content: `${u.toString()}\n\n${text.length > PAGE_CHARS ? `${text.slice(0, PAGE_CHARS)}\n\n[Cut short: ${text.length - PAGE_CHARS} more characters.]` : text}` };
+		if (!isText(r.type)) return { content: `That address is not a page of text (${r.type}).`, failed: true };
+		const text = /html|xml/.test(r.type) || /^\s*</.test(r.text) ? pageText(r.text) : r.text;
+		return { content: `${r.url.toString()}\n\n${text.length > PAGE_CHARS ? `${text.slice(0, PAGE_CHARS)}\n\n[Cut short: ${text.length - PAGE_CHARS} more characters.]` : text}` };
 	} catch (e) {
+		if (e instanceof Refused) return { content: e.message, failed: true };
 		return { content: `The page could not be read: ${e instanceof Error ? e.message.slice(0, 200) : "unknown error"}`, failed: true };
 	}
 }

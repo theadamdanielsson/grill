@@ -102,6 +102,21 @@ export function activitySummary(tools: string[], seconds: number): string {
 	return line ? line[0].toUpperCase() + line.slice(1) : "";
 }
 
+/** Whether a path leads out of the folder, read the way the file system would. */
+export function outside(path: string, base: string): boolean {
+	const parts = (p: string): string[] => {
+		const out: string[] = [];
+		for (const s of p.split(/[\\/]+/)) {
+			if (s === "..") out.pop();
+			else if (s && s !== ".") out.push(s);
+		}
+		return out;
+	};
+	const absolute = /^([\\/]|[A-Za-z]:)/.test(path);
+	const [at, root] = [parts(absolute ? path : `${base}/${path}`), parts(base)];
+	return !root.every((s, i) => at[i] === s);
+}
+
 /** What a permission card shows: what is asked, and for a change to a note, the lines
  * that go and the lines that come. */
 export interface PermissionAsk {
@@ -113,6 +128,9 @@ export interface PermissionAsk {
 	detail: string;
 	/** The words on the middle button: what "always" would cover. */
 	always: string;
+	/** What the card says once answered, where the usual words don't fit. */
+	alwaysSaid?: string;
+	denySaid?: string;
 }
 
 const lines = (s: string, most = 12): string[] => {
@@ -120,7 +138,7 @@ const lines = (s: string, most = 12): string[] => {
 	return all.length > most ? [...all.slice(0, most), `… ${all.length - most} more lines`] : all;
 };
 
-export function permissionAsk(tool: string, input: Input, title?: string): PermissionAsk {
+export function permissionAsk(tool: string, input: Input, title?: string, base = ""): PermissionAsk {
 	const ask: PermissionAsk = { tool, title: title || activityLine(tool, input), removed: [], added: [], detail: "", always: "Always allow in this chat" };
 	if (tool === "Edit") {
 		ask.removed = lines(text(input.old_string));
@@ -144,7 +162,13 @@ export function permissionAsk(tool: string, input: Input, title?: string): Permi
 		ask.detail = text(input.url);
 	} else if (tool === "WebSearch") {
 		ask.detail = text(input.query);
+	} else {
+		// A tool with no form of its own (an MCP server's, a notebook's): what it was given.
+		ask.detail = clip(JSON.stringify(input, null, 2), 3000);
 	}
+	// A heading names a file by its last part. One outside the vault is given in full.
+	const file = text(input.file_path) || text(input.notebook_path);
+	if (base && file && outside(file, base)) ask.detail = `Outside the vault: ${file}${ask.detail ? `\n${ask.detail}` : ""}`;
 	return ask;
 }
 
@@ -167,6 +191,8 @@ export interface AgentRun {
 	cwd: string;
 	/** The installed Claude Code. */
 	program: string;
+	/** Whether the settings, hooks and servers the vault carries may be used. */
+	vaultSetup: boolean;
 	level: AgentLevel;
 	/** The conversation to go on with, from an earlier turn's result. */
 	resume?: string;
@@ -285,7 +311,7 @@ export function acceptPaneSignals(events: { setMaxListeners: ((...args: unknown[
  * project, plugins, MCP prompts; not Claude Code's built-in ones), for Grill's `/` list.
  * An empty prompt makes it read its configuration and report, with no model call; it
  * is then closed. After Claudian's probeClaudeRuntime. */
-export async function claudeCommands(program: string, cwd: string): Promise<Array<{ name: string; description: string; argumentHint: string }>> {
+export async function claudeCommands(program: string, cwd: string, vaultSetup: boolean): Promise<Array<{ name: string; description: string; argumentHint: string }>> {
 	const req = need();
 	if (!req) return [];
 	acceptPaneSignals(req("events") as Parameters<typeof acceptPaneSignals>[0]);
@@ -301,7 +327,7 @@ export async function claudeCommands(program: string, cwd: string): Promise<Arra
 			pathToClaudeCodeExecutable: program,
 			env: { ...(proc.env as Record<string, string>), PATH: pathWith(proc.env.PATH ?? "", program, home, proc.platform) },
 			spawnClaudeCodeProcess: (o) => startSdkProgram(o, "Claude Code"),
-			settingSources: ["user", "project", "local"],
+			settingSources: vaultSetup ? ["user", "project", "local"] : ["user"],
 			persistSession: false,
 			abortController: stop,
 		},
@@ -355,7 +381,7 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
 	const reader = new TurnReader(run.onEvent);
 	let said = "";
 	const canUseTool: CanUseTool = async (tool, input, o) => {
-		const answer = await run.ask(permissionAsk(tool, input, (o as { title?: string }).title));
+		const answer = await run.ask(permissionAsk(tool, input, (o as { title?: string }).title, run.cwd));
 		if (answer === "deny") return { behavior: "deny", message: "The user declined this." };
 		// "Always" is for this chat: whatever the program suggests remembering is kept
 		// for the session only, never written to the user's or the vault's settings.
@@ -401,8 +427,8 @@ export async function runAgent(run: AgentRun): Promise<AgentResult> {
 					disallowedTools: RECORD_TOOL_NAMES.testing.map((n) => RECORD_PREFIX + n),
 				}
 			: {}),
-		// The user's own settings and the vault's, as when they run it in a terminal there.
-		settingSources: ["user", "project", "local"],
+		// The user's own settings, and the vault's once they are allowed (see foldertrust.ts).
+		settingSources: run.vaultSetup ? ["user", "project", "local"] : ["user"],
 		stderr: (data) => {
 			said = (said + data).slice(-600);
 		},

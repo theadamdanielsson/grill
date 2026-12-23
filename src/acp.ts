@@ -157,7 +157,8 @@ export function pickOption(options: unknown[], answer: PermissionAnswer): string
 		const o = options.map(obj).find((x) => x && x.kind === kind);
 		return o ? str(o.optionId) : null;
 	};
-	if (answer === "once") return of("allow_once") ?? of("allow_always");
+	// "Once" is never turned into "always": with no such choice, it is a no.
+	if (answer === "once") return of("allow_once") ?? of("reject_once") ?? of("reject_always");
 	if (answer === "always") return of("allow_always") ?? of("allow_once");
 	return of("reject_once") ?? of("reject_always");
 }
