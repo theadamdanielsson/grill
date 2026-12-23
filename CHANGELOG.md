@@ -1,5 +1,12 @@
 # Changelog
 
+## 8.11.1
+
+- **The natural voice keeps working after January.** OpenAI is closing the speech model it
+  ran on, so it now uses the one that replaces it. The voice is the same one.
+- The new model can stray from what it is given to read. Grill checks what was said
+  against the text, and uses your device's voice when the two don't match.
+
 ## 8.11.0
 
 - **The latest models.** Chat on Claude Code now lists the models your Claude Code has, so

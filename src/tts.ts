@@ -241,7 +241,12 @@ const fetching = new Map<string, Promise<string>>();
 /** The most text one read-aloud request takes. */
 export const NATURAL_MAX_CHARS = 2000;
 
-/** Play `text` in a natural voice. `fetchAudio` is asked for the MP3 only the first
+/** WAV files say so in their first four bytes. Grill Cloud has sent MP3 as well. */
+function audioType(audio: ArrayBuffer): string {
+	return String.fromCharCode(...new Uint8Array(audio.slice(0, 4))) === "RIFF" ? "audio/wav" : "audio/mpeg";
+}
+
+/** Play `text` in a natural voice. `fetchAudio` is asked for the audio only the first
  * time this text is heard. Rejects with the fetcher's error, for the caller to fall
  * back to the system voice and say why. */
 export async function speakNatural(text: string, fetchAudio: (text: string) => Promise<ArrayBuffer>): Promise<void> {
@@ -261,7 +266,7 @@ export async function speakNatural(text: string, fetchAudio: (text: string) => P
 		if (!wait) {
 			wait = fetchAudio(clean)
 				.then((audio) => {
-					const made = URL.createObjectURL(new Blob([audio], { type: "audio/mpeg" }));
+					const made = URL.createObjectURL(new Blob([audio], { type: audioType(audio) }));
 					heard.set(clean, made);
 					// Oldest out, and its audio released.
 					if (heard.size > HEARD_KEPT) {

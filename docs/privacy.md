@@ -38,7 +38,7 @@ Grill sends your notes to one place: the model you chose to run it on. It has no
 
 ## Other calls
 
-**The natural voice sends what it reads.** On Grill Cloud, or with your own OpenAI key, pressing a speaker button sends the text being read to OpenAI's speech model: through my server on Grill Cloud, or straight from your machine with your own key. Nothing is sent until you press one. With Natural voice off in settings, read-aloud uses your device's own voice and sends nothing.
+**The natural voice sends what it reads.** On Grill Cloud, or with your own OpenAI key, pressing a speaker button sends the text being read to OpenAI's voice model: through my server on Grill Cloud, or straight from your machine with your own key. Nothing is sent until you press one. With Natural voice off in settings, read-aloud uses your device's own voice and sends nothing.
 
 **The arc makes its own occasional call.** The Progress screen's arc (see [Features: what it keeps track of](features.md#what-it-keeps-track-of)) is refreshed on Obsidian launch, or at the end of a session on Grill Cloud so that its cost shows in that session's receipt. It sends your misconception counts and labels and past session headlines, never note text.
 

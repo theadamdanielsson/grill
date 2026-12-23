@@ -1101,6 +1101,50 @@ test("a natural voice is asked for only when switched on, fetched once per text,
 	plugin.data.settings.provider = "openai";
 	plugin.data.settings.apiKeys.openai = "sk-x";
 	assert.equal(plugin.naturalVoiceSource(), "openai");
+
+	// On the user's own OpenAI key: a pass for one socket, then the reading over it.
+	const opened: Array<{ url: string; protocols: string[] }> = [];
+	let says: string | null = null;
+	net.handler = async (req) => {
+		assert.equal(req.url, "https://api.openai.com/v1/realtime/client_secrets");
+		assert.equal(req.headers?.authorization, "Bearer sk-x");
+		return { status: 200, json: { value: "ek_1" }, text: "" };
+	};
+	const realSocket = globalThis.WebSocket;
+	(globalThis as any).WebSocket = class {
+		readyState = 0;
+		on: Record<string, (e: any) => void> = {};
+		constructor(url: string, protocols: string[]) {
+			opened.push({ url, protocols });
+			queueMicrotask(() => this.on.open({}));
+		}
+		addEventListener(type: string, f: (e: any) => void): void {
+			this.on[type] = f;
+		}
+		close(): void {}
+		send(data: string): void {
+			const text = /<read>\n([\s\S]*)\n<\/read>$/.exec(JSON.parse(data).response.instructions)![1];
+			const event = (e: unknown): void => this.on.message({ data: JSON.stringify(e) });
+			event({ type: "response.output_audio.delta", delta: Buffer.alloc(4800).toString("base64") });
+			event({ type: "response.output_audio_transcript.done", transcript: says ?? text });
+			event({ type: "response.done", response: { status: "completed" } });
+		}
+	};
+	try {
+		notices.length = 0;
+		const before = played;
+		await plugin.readAloud("Why do prices stick?");
+		assert.deepEqual(opened, [{ url: "wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1-mini", protocols: ["realtime", "openai-insecure-api-key.ek_1"] }]);
+		assert.deepEqual([played - before, notices.length], [1, 0]);
+		finish();
+		// It answers instead of reading: that is never played.
+		says = "Because changing them costs money.";
+		await plugin.readAloud("Why are prices sticky?");
+		assert.equal(played - before, 1);
+		assert.ok(notices.some((n) => n.includes("strayed from the text") && n.includes("device's voice")));
+	} finally {
+		globalThis.WebSocket = realSocket;
+	}
 });
 
 test("the device's own key is never dropped at launch, whatever the settings file says", async () => {

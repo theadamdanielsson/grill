@@ -223,7 +223,7 @@ export function cloudDelete(key: string): Promise<CloudReply<{ deleted: boolean 
 	return ask(key, "DELETE", "/account");
 }
 
-/** Read text aloud in a natural voice: the audio (MP3), or why not. The text goes
+/** Read text aloud in a natural voice: the audio, or why not. The text goes
  * through Grill's server to the speech provider; neither keeps it. */
 export async function cloudSpeech(key: string, text: string, heard?: CloudHeard): Promise<CloudReply<ArrayBuffer>> {
 	try {
@@ -235,7 +235,7 @@ export async function cloudSpeech(key: string, text: string, heard?: CloudHeard)
 				body: JSON.stringify({ text }),
 				throw: false,
 			}),
-			new Promise<never>((_, no) => window.setTimeout(() => no(new Error("timeout")), 45_000)),
+			new Promise<never>((_, no) => window.setTimeout(() => no(new Error("timeout")), 60_000)),
 		]);
 		heard?.(cloudHeaders(r.headers));
 		if (r.status === 200 && r.arrayBuffer && r.arrayBuffer.byteLength > 0) return { ok: true, data: r.arrayBuffer };
