@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 8.10.1
 
 - **Security: a vault's own Claude Code or Codex setup is asked about first.** A vault
   with a `.claude` or `.codex` folder, or `.mcp.json`, could start programs on your
