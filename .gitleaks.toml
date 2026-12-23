@@ -1,0 +1,3 @@
+# Secret scan, run in CI over the whole history. gitleaks' own rules, nothing excluded.
+[extend]
+useDefault = true
