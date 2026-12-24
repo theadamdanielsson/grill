@@ -1397,7 +1397,7 @@ export default class GrillPlugin extends Plugin {
 		const passage = a.text.slice(a.from, a.to);
 		const instr = await this.store.loadInstructions().catch(() => null);
 		const system = instr?.preferences ? `${EDIT_RULES}\n\nHow this user wants things written:\n${instr.preferences}` : EDIT_RULES;
-		const got = (await callJSON(cfg, system, editRequest(a), EDIT_SCHEMA as unknown as Record<string, unknown>, editTokens(passage), [], "low")) as { replacement?: unknown };
+		const got = (await callJSON(cfg, system, editRequest(a), EDIT_SCHEMA, editTokens(passage), [], "low")) as { replacement?: unknown };
 		if (typeof got?.replacement !== "string") throw new Error("The model gave no text. Try again.");
 		// A model wrote it: made inert before it is part of a note (see safemd.ts).
 		return safeMarkdown(fitReplacement(passage, got.replacement));

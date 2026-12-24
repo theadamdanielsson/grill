@@ -1949,7 +1949,7 @@ export class SessionView extends ItemView {
 	private setupRefused = new Set<SetupOwner>();
 
 	private setupStore(): { loadLocalStorage?: (k: string) => unknown; saveLocalStorage?: (k: string, v: unknown) => void } {
-		return this.app as unknown as ReturnType<SessionView["setupStore"]>;
+		return this.app;
 	}
 
 	/** Whether this program may use the setup the vault carries, without asking. A yes is

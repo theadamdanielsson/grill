@@ -21,7 +21,31 @@ export interface VoiceSocket {
 	readonly readyState: number;
 	send(data: string): void;
 	close(): void;
-	addEventListener(type: "open" | "message" | "close" | "error", on: (e: any) => void): void;
+	addEventListener(type: "message", on: (e: { data: unknown }) => void): void;
+	addEventListener(type: "open" | "close" | "error", on: () => void): void;
+}
+
+/** What the API says went wrong. */
+interface Fault {
+	code?: string | null;
+	type?: string | null;
+}
+
+/** The provider's count of what a reading used. */
+interface Usage {
+	input_tokens?: unknown;
+	output_tokens?: unknown;
+	output_token_details?: { audio_tokens?: unknown; text_tokens?: unknown } | null;
+}
+
+/** The parts read here of a message from the API. It comes from outside, so anything may
+ * be missing. */
+interface VoiceEvent {
+	type?: string;
+	delta?: unknown;
+	transcript?: unknown;
+	error?: Fault | null;
+	response?: { status?: string; status_details?: { error?: Fault | null } | null; usage?: Usage | null } | null;
 }
 
 export interface Reading {
@@ -102,11 +126,11 @@ export function readOver(ws: VoiceSocket, text: string, o: { voice?: string; ms:
 			}
 		};
 
-		ws.addEventListener("message", (m: { data: unknown }) => {
+		ws.addEventListener("message", (m) => {
 			if (over || typeof m.data !== "string") return;
-			let e: any;
+			let e: VoiceEvent | null;
 			try {
-				e = JSON.parse(m.data);
+				e = JSON.parse(m.data) as VoiceEvent | null;
 			} catch {
 				return;
 			}
@@ -136,15 +160,15 @@ export function readOver(ws: VoiceSocket, text: string, o: { voice?: string; ms:
 	});
 }
 
-function kindOf(error: { code?: unknown; type?: unknown } | null | undefined): VoiceError["kind"] {
+function kindOf(error: Fault | null | undefined): VoiceError["kind"] {
 	return /api_key|auth|quota|billing|permission|rate_limit/i.test(`${error?.code ?? ""} ${error?.type ?? ""}`) ? "account" : "failed";
 }
 
 /** The provider's own count, in dollars; null when it gave none. */
-function billed(usage: any): number | null {
+function billed(usage: Usage | null | undefined): number | null {
 	const n = (v: unknown): number => (typeof v === "number" && v > 0 ? v : 0);
 	const out = usage?.output_token_details;
-	if (!out) return null;
+	if (!usage || !out) return null;
 	const audio = n(out.audio_tokens);
 	const text = Math.max(n(out.text_tokens), n(usage.output_tokens) - audio);
 	return (n(usage.input_tokens) * PRICE.textIn + text * PRICE.textOut + audio * PRICE.audioOut) / 1e6;

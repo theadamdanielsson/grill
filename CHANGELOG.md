@@ -1,5 +1,10 @@
 # Changelog
 
+## 8.11.2
+
+- Code clean-up after Obsidian's plugin review. The messages behind the natural voice are
+  now checked by type. Nothing changes in how Grill works.
+
 ## 8.11.1
 
 - **The natural voice keeps working after January.** OpenAI is closing the speech model it
