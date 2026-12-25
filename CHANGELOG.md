@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 9.0.0
 
 - **A new look that matches Obsidian.** Grill now takes the colours and type of your theme,
   in light and dark mode. The arcade look is still there: set Look to Arcade in Grill's
