@@ -40,7 +40,7 @@ export function fakeEl(): any {
 
 const g = globalThis as unknown as Anyish;
 if (!g.window) g.window = globalThis;
-if (!g.document) g.document = { visibilityState: "visible", createElement: () => fakeEl() };
+if (!g.document) g.document = { visibilityState: "visible", createElement: () => fakeEl(), body: { classList: { toggle: () => false } } };
 g.createFragment = (fn?: (f: unknown) => void) => {
 	const f = fakeEl();
 	fn?.(f);

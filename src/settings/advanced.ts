@@ -186,6 +186,7 @@ export async function restoreDefaults(ctx: SettingsCtx): Promise<void> {
 	// rest of the session and only actually reset on the next Obsidian reload. The
 	// dedicated reset button does this; Restore has to as well.
 	configureFSRSWeights(null);
+	ctx.plugin.changeLook();
 	await ctx.plugin.persist();
 	new Notice("Grill: restored the recommended settings.");
 	ctx.rerender();

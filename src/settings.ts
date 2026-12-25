@@ -1,6 +1,7 @@
 /** Grill's settings: what each one is, its default, how it is read back from data.json,
  * and what Restore defaults keeps. */
 
+import { LOOKS, type Look } from "./look";
 import { examDay, type Exam } from "./exams";
 import { isCloudKey } from "./cloud";
 import { localEmbedModel } from "./embed-local";
@@ -89,6 +90,9 @@ export interface GrillSettings {
 	/** Play short synthesized sound cues on each answer + at session end, with a
 	 * confetti burst on a perfect session. On by default. */
 	sounds: boolean;
+	/** Whether Grill takes the look of the Obsidian theme or is drawn as an arcade
+	 * cabinet. See look.ts. */
+	look: Look;
 	/** Offer the hints written with each question while it is being answered. Off: a
 	 * test is a test, and help is asked for in words, which is recorded as help. */
 	testHints: boolean;
@@ -322,6 +326,7 @@ const SETTINGS: { [K in keyof GrillSettings]: Field<GrillSettings[K]> } = {
 	questionFormats: oneOf("mixed", ["write", "mixed", "mc"]),
 	sessionDebrief: bool(true),
 	sounds: bool(true),
+	look: oneOf("obsidian", [...LOOKS]),
 	testHints: bool(false),
 	modelAgreed: bool(true, true),
 	chatEngine: oneOf("model", ["model", "claudecode", "codex", "opencode"]),

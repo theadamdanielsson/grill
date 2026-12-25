@@ -64,6 +64,9 @@ function parseColor(c: string): [number, number, number] {
 	}
 	const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/.exec(s);
 	if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+	// What a theme's color-mix() comes back as.
+	const mixed = /color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)/.exec(s);
+	if (mixed) return [Number(mixed[1]) * 255, Number(mixed[2]) * 255, Number(mixed[3]) * 255];
 	return [128, 128, 128]; // unparseable: neutral grey rather than a crash
 }
 
@@ -290,6 +293,12 @@ export class LearningMap {
 	 * doesn't disturb the simulation or the user's dragged positions. */
 	setColorMode(mode: ColorMode): void {
 		this.colorMode = mode;
+		this.requestDraw();
+	}
+
+	/** Draw in other colours from here on. */
+	setPalette(palette: MapPalette): void {
+		this.palette = palette;
 		this.requestDraw();
 	}
 

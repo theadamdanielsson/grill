@@ -38,6 +38,7 @@ import { callJSON } from "./transport";
 import { safeMarkdown } from "./safemd";
 import { GrillStore } from "./store";
 import { GRILL_ICON, registerGrillIcon } from "./icon";
+import { applyLook } from "./look";
 import { LoopbackToolServer } from "./loopback";
 import { engineFor, ENGINE_IDS, ENGINES } from "./engines";
 import { canInstall, downloadSize, installOpencode } from "./opencode";
@@ -86,6 +87,7 @@ export default class GrillPlugin extends Plugin {
 		get: () => this.data.settings,
 		update: async (patch) => {
 			Object.assign(this.data.settings, patch);
+			if (patch.look) this.changeLook();
 			await this.persist();
 		},
 	};
@@ -187,6 +189,11 @@ export default class GrillPlugin extends Plugin {
 		// Where a phone's browser comes back to after signing in to an MCP server.
 		this.registerObsidianProtocolHandler(RETURN_ACTION, (params) => this.mcp.returned(params));
 		registerGrillIcon();
+		this.applyLook();
+		// A pane moved to its own window has a body of its own.
+		this.registerEvent(this.app.workspace.on("window-open", (_, win) => applyLook(win.document, this.data.settings.look)));
+		// Turning Grill off takes its class off the page.
+		this.register(() => this.eachDocument((doc) => applyLook(doc, "obsidian")));
 		this.addRibbonIcon(GRILL_ICON, "Grill", () => void this.activateView());
 		this.addCommand({
 			id: "start-session",
@@ -626,6 +633,26 @@ export default class GrillPlugin extends Plugin {
 		const req = (window as unknown as { require?: (m: string) => unknown }).require;
 		if (!req) throw new Error("Grill's tools are only reachable this way on desktop.");
 		return (this.loopback ??= new LoopbackToolServer(req));
+	}
+
+	/** Every window Grill can be drawn in: Obsidian's main one, and one for each pane
+	 * moved out of it. */
+	private eachDocument(run: (doc: Document) => void): void {
+		const docs = new Set([document]);
+		this.app.workspace.iterateAllLeaves((leaf) => docs.add(leaf.view.containerEl.ownerDocument));
+		docs.forEach(run);
+	}
+
+	/** Put the chosen look on. The stylesheet does the rest. */
+	private applyLook(): void {
+		this.eachDocument((doc) => applyLook(doc, this.data.settings.look));
+	}
+
+	/** Change the look while Grill is open. The map is a canvas, which holds the colours
+	 * it was drawn with, so it is drawn again. */
+	changeLook(): void {
+		this.applyLook();
+		for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof SessionView) leaf.view.recolour();
 	}
 
 	onunload(): void {

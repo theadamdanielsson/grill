@@ -5,7 +5,7 @@ import type GrillPlugin from "./main";
 import { cloudEnabled, creditsInWords, isCloudKey, lowBalance, planInWords, usageInWords } from "./cloud";
 import { drawCloudAgreement, drawCloudPitch } from "./cloudcard";
 import { CLOUD_LEAD } from "./cloudcopy";
-import { CLAUDE_MODELS, claudeModelChoice, type ClaudeModel, STARTER_PROMPTS } from "./selection";
+import { CLAUDE_MODELS, claudeModelChoice, type ClaudeModel, CLEAN_UP, STARTER_PROMPTS } from "./selection";
 import { adjudicateBridges, ConceptTarget, debriefSession, discussQuestion, embedTexts, explainQuestion, generateDrawQuestion, generateQuestions, gradeAnswer, learnFromNotes, learnWithTools, listModels, replyInProgress, type StudyOfferButton, summarizeChat, testModel, ThreadTurn } from "./llm";
 import { contentWords } from "./text";
 import { cleanDiagram, cleanText, Grade, Question } from "./question";
@@ -64,7 +64,7 @@ import { SessionEntry } from "./store";
 import { renderThreadHistory } from "./thread";
 import { isStudyNote, listSome, missesLine, mostLinked, noteLine, shortDate, startingNote } from "./suggest";
 import { SAMPLE_NAME, SAMPLE_TEXT } from "./sample";
-import { drawPicks, renderChatHome, renderCreditsRing, type HomeMode, type HomeSuggestion } from "./home";
+import { drawPicks, drawRow, renderHome, renderCreditsRing, type HomeSuggestion } from "./home";
 import { aboutTheVault, compactAt, learnContext, learnRecord, namesANote, parseLearnNote, parseLearnThread, parseSessionNote, namesInFull, rankNotes, sessionTitle, vaultMap, vaultNotes, vaultStructure, type PastAnswer, type VaultNote } from "./learn";
 import { safeDiagram, safeMarkdown } from "./safemd";
 import { streamDrawer, type StreamDrawer } from "./streamdraw";
@@ -80,7 +80,7 @@ import { QuestionsScreen } from "./screens/questions";
 import { drawChats } from "./screens/chats";
 import { DashboardScreen } from "./screens/dashboard";
 import { gradeStructured } from "./grading";
-import { GRILL_ICON } from "./icon";
+import { GRILL_ICON, renderGrillFlame } from "./icon";
 import { linkedNames, type PickSource } from "./mention";
 import { codexModelName, codexModels, runCodex } from "./codex";
 import { importedLines, importedNames } from "./imported";
@@ -325,6 +325,9 @@ function handoverText(turns: ThreadTurn[]): string {
 /** The screens the pane draws. */
 type Screen = "onboarding" | "start" | "chats" | "learn" | "dashboard" | "questions" | "loading" | "question" | "feedback" | "summary" | "card";
 
+/** The three ways in on the first run. */
+type FirstJob = "ask" | "tidy" | "test";
+
 export class SessionView extends ItemView {
 	plugin: GrillPlugin;
 	private noteText: Record<string, string> = {};
@@ -341,7 +344,8 @@ export class SessionView extends ItemView {
 	 * was given and nothing else: no detour to a prerequisite, no probe on a neighbour. */
 	private filteredSession = false;
 	/** Which side of the home screen is showing. Kept for as long as the pane is open. */
-	private homeMode: HomeMode = "chat";
+	/** What someone new picked to do first, done once Grill has something to run on. */
+	private firstJob: FirstJob = "ask";
 	/** The Learn conversation in hand, if there is one: the note it is about, what the
 	 * model is given to read, and what has been said. */
 	/** Stops a Chat reply that is still being written when the conversation is left. */
@@ -669,7 +673,12 @@ export class SessionView extends ItemView {
 	private observeStatusBar(): void {
 		this.fitStatusBar();
 		this.registerEvent(this.app.workspace.on("layout-change", () => this.fitStatusBar()));
-		this.registerEvent(this.app.workspace.on("css-change", () => this.fitStatusBar()));
+		this.registerEvent(
+			this.app.workspace.on("css-change", () => {
+				this.fitStatusBar();
+				this.recolour();
+			}),
+		);
 		const bar = activeDocument.querySelector<HTMLElement>(".status-bar");
 		if (!bar || typeof ResizeObserver === "undefined") return;
 		const ro = new ResizeObserver(() => this.fitStatusBar());
@@ -780,7 +789,7 @@ export class SessionView extends ItemView {
 		this.cloudRedraw = null;
 		const s = this.plugin.data.settings;
 		const screen = wrap.createDiv({ cls: "grill-arcade-screen grill-onboard" });
-		screen.createDiv({ cls: "grill-arcade-mark", text: "GRILL" });
+		renderGrillFlame(screen.createDiv({ cls: "grill-onboard-flame" }));
 		// Drawn under whatever the step puts on screen (ordered last in the stylesheet),
 		// in the room a tall pane leaves.
 		renderOnboardMap(screen);
@@ -802,14 +811,19 @@ export class SessionView extends ItemView {
 			if (step === 2) s.includedFolders = [...this.onboardFolders];
 			await this.plugin.settings.update({ dismissedOffers: [...new Set([...s.dismissedOffers, NEW_IN_7])], onboarded: true });
 			this.plugin.refreshStatusBar();
-			this.homeMode = firstRun ? "test" : "chat";
 			this.renderStart();
 			if (!firstRun) return;
-			// The first questions are the point of setting up: start them straight away,
-			// on the note most worth it, or on a sample when the vault has nothing yet.
-			const note = await this.firstTestableNote();
-			if (note) this.beginTest([note], false);
-			else await this.startOnSample();
+			// Straight on to what was picked, on the note most worth it. A test in a vault
+			// with nothing to test yet runs on a sample note.
+			const note = this.firstJob === "ask" ? null : await this.firstTestableNote();
+			if (this.firstJob === "test") {
+				if (note) this.beginTest([note], false);
+				else await this.startOnSample();
+			} else if (this.firstJob === "tidy" && note) {
+				await this.startLearn(note, CLEAN_UP);
+			} else {
+				this.contentEl.querySelector<HTMLTextAreaElement>(".grill-home-input")?.focus();
+			}
 		};
 		const next = (): void => void (s.onboarded ? this.renderOnboarding(2) : finish());
 
@@ -848,20 +862,7 @@ export class SessionView extends ItemView {
 				use.onclick = () => void useProgram();
 				screen.createDiv({ cls: "grill-section-label", text: "Or use Grill Cloud" });
 			}
-			const panel = screen.createDiv({ cls: "grill-cloud-panel" });
-			const go = this.renderCloudPanel(panel, s.onboarded);
-			// With a key already here (set up before, or arrived by sync): show what's on
-			// it, and redraw this step when that changes.
-			const again = (): void => {
-				if (panel.isConnected) this.renderOnboarding(1, false, others);
-			};
-			this.cloudRedraw = again;
-			if (s.apiKeys.grillcloud && state === "unknown") {
-				void this.plugin.account.refreshCloud().then(() => {
-					if (this.plugin.account.cloudState !== "unknown") again();
-				});
-			}
-			go.onclick = async () => {
+			const start = async (button: HTMLButtonElement, busy: (text: string) => void): Promise<void> => {
 				// A key whose account is open just carries on. Anything else asks the server
 				// (again): a first try that didn't get through must not cost the free credits.
 				if (s.apiKeys.grillcloud && this.plugin.account.cloudState === "ok") {
@@ -869,14 +870,14 @@ export class SessionView extends ItemView {
 					next();
 					return;
 				}
-				go.disabled = true;
-				go.setText("Setting up...");
+				button.disabled = true;
+				busy("Setting up...");
 				const was = { provider: s.provider };
 				let message = "Something went wrong. Try again.";
 				try {
 					message = await this.plugin.account.startCloud();
 				} finally {
-					go.disabled = false;
+					button.disabled = false;
 				}
 				new Notice(`Grill: ${message}`, 8000);
 				// Not reached, refused, or on with no credits to start on: stay here, with
@@ -890,6 +891,24 @@ export class SessionView extends ItemView {
 				if (this.plugin.account.cloudState === "ok") next();
 				else this.renderOnboarding(1, false, true);
 			};
+			if (!choosing && !s.apiKeys.grillcloud) {
+				this.drawFirstRun(screen, start);
+			} else {
+				const panel = screen.createDiv({ cls: "grill-cloud-panel" });
+				const go = this.renderCloudPanel(panel, s.onboarded);
+				go.onclick = () => void start(go, (text) => go.setText(text));
+				// With a key already here (set up before, or arrived by sync): show what's on
+				// it, and redraw this step when that changes.
+				const again = (): void => {
+					if (panel.isConnected) this.renderOnboarding(1, false, others);
+				};
+				this.cloudRedraw = again;
+				if (s.apiKeys.grillcloud && state === "unknown") {
+					void this.plugin.account.refreshCloud().then(() => {
+						if (this.plugin.account.cloudState !== "unknown") again();
+					});
+				}
+			}
 			if (!choosing) {
 				// One quiet way out, for someone who won't or can't use Grill Cloud.
 				const quiet = screen.createDiv({ cls: "grill-onboard-others grill-onboard-quiet" });
@@ -985,6 +1004,30 @@ export class SessionView extends ItemView {
 
 		const btn = screen.createEl("button", { text: "Done", cls: "mod-cta grill-start-btn grill-primary-cta" });
 		btn.onclick = () => void finish();
+	}
+
+	/** A new install: three things to do, and picking one starts Grill Cloud and does it.
+	 * What that sends, costs and agrees to is under the rows, on the same screen. */
+	private drawFirstRun(screen: HTMLElement, start: (button: HTMLButtonElement, busy: (text: string) => void) => Promise<void>): void {
+		screen.createEl("h2", { cls: "grill-onboard-title", text: "What should we do first?" });
+		screen.createEl("p", { cls: "grill-onboard-lead", text: "Pick one and Grill starts on your notes. No key, no sign-up." });
+		const list = screen.createDiv({ cls: "grill-home-suggestions grill-onboard-jobs" });
+		const jobs: Array<[FirstJob, string, string]> = [
+			["ask", "Ask about my notes", "Answers come from what you wrote, with links to it"],
+			["tidy", "Clean up a note", "You see each change before it is made"],
+			["test", "Test me on a note", "Grill asks, you answer, and it marks you"],
+		];
+		for (const [job, label, detail] of jobs) {
+			const row = drawRow(list, { label, detail });
+			row.onclick = () => {
+				this.firstJob = job;
+				list.querySelectorAll("button").forEach((b) => (b.disabled = true));
+				void start(row, (text) => row.querySelector(".grill-home-suggestion-detail")?.setText(text));
+			};
+		}
+		const small = screen.createDiv({ cls: "grill-onboard-small" });
+		drawCloudPitch(small, this.plugin.account.sharesDeviceCloud());
+		drawCloudAgreement(small);
 	}
 
 	/** Whether a note has enough in it to be tested on: at least
@@ -1356,37 +1399,10 @@ export class SessionView extends ItemView {
 		// Leaving a session for the home screen, by any route, persists it.
 		if (this.dirty || this.bankDirty || this.bridgesDirty) void this.flush();
 		const wrap = this.root("start", true);
-		const map = this.plugin.mastery;
-		const eligible = this.allEligible();
-
-		// The arcade cabinet: everything on this screen lives on the lit CRT ground,
-		// framed in the banner's gold/ember double border. See .grill-arcade-screen.
-		// No wordmark here: the pane's own tab names it, and the tiles start at the top.
+		// The class is the cabinet's name; it is only drawn as one in the arcade look.
 		const screen = wrap.createDiv({ cls: "grill-arcade-screen" });
 		this.updateLine(screen);
-
-		const statsEl = screen.createDiv({ cls: "grill-stats grill-start-stats" });
-		const addStat = (label: string, tone?: "correct" | "incorrect"): HTMLElement => {
-			const tile = statsEl.createDiv({ cls: tone ? `grill-stat grill-stat-${tone}` : "grill-stat" });
-			const value = tile.createDiv({ cls: "grill-stat-value" });
-			tile.createDiv({ cls: "grill-stat-label", text: label });
-			return value;
-		};
-		const notesStat = addStat("Notes");
-		const knownStat = addStat("Known", "correct");
-		const strugglingStat = addStat("Learning", "incorrect");
-		const untestedStat = addStat("Untested");
-		const showCounts = (files: TFile[]): void => {
-			const counts = { untested: 0, struggling: 0, known: 0 };
-			for (const f of files) counts[statusOf(map[f.basename])]++;
-			notesStat.setText(String(files.length));
-			knownStat.setText(String(counts.known));
-			strugglingStat.setText(String(counts.struggling));
-			untestedStat.setText(String(counts.untested));
-		};
-		showCounts(eligible);
-
-		this.chatHome(screen, eligible, statsEl);
+		this.home(screen, this.allEligible());
 	}
 
 	/** The note of the most recent Learn conversation, if no session has tested it since.
@@ -1417,16 +1433,12 @@ export class SessionView extends ItemView {
 		void this.startSession();
 	}
 
-	/** Which view of the Questions screen is showing. */
-
-	/** The home screen in the thread view, under the tiles: what Grill suggests, and a
-	 * box to say what to be tested on instead. No pile of due reviews, no scope picker
-	 * and no map; the tiles open the progress screen. */
-	private chatHome(screen: HTMLElement, eligible: TFile[], statsEl: HTMLElement): void {
+	/** The home screen: what there is to do, and the box. `asks` are conversations,
+	 * `tests` are graded. The rows show the first of each; every test is in the list
+	 * behind Test me. */
+	private home(screen: HTMLElement, eligible: TFile[]): void {
 		screen.addClass("grill-home");
 		this.cloudRedraw = null;
-		statsEl.addClass("grill-stats-link");
-		statsEl.onclick = () => this.showDashboard();
 
 		const names = new Set(eligible.map((f) => f.basename));
 		const isEligible = (note: string): boolean => names.has(note);
@@ -1438,10 +1450,10 @@ export class SessionView extends ItemView {
 		};
 		const begin = (scope: TFile[] | null, dueOnly: boolean, only: string[] | null = null): void => this.beginTest(scope, dueOnly, only);
 
-		const learning = this.homeMode === "chat";
 		const active = this.app.workspace.getActiveFile();
 		const openNote = active && active.extension === "md" && !this.plugin.isExcluded(active.path) ? active : null;
-		const suggestions: HomeSuggestion[] = [];
+		const asks: HomeSuggestion[] = [];
+		const tests: HomeSuggestion[] = [];
 		const missed = missedConceptIds(concepts, isEligible);
 		// Each suggestion says one thing the record knows about it, under its name.
 		const perNote = new Map<string, number>();
@@ -1453,34 +1465,22 @@ export class SessionView extends ItemView {
 			missedLabels.set(cm.note, [...(missedLabels.get(cm.note) ?? []), cm.label]);
 		}
 		const howItHasGone = (note: string): string => noteLine(Object.values(concepts).filter((cm) => cm.note === note));
-		if (learning) {
-			// What was missed is what is worth having explained: the two notes with the
-			// most misses, then the note that is open.
-			for (const [n, count] of [...perNote].sort((a, b) => b[1] - a[1]).slice(0, 2)) {
-				suggestions.push({
-					label: `Explain what I missed: ${n}`,
-					detail: `Missed: ${listSome([...new Set(missedLabels.get(n) ?? [])])}`,
-					count: String(count),
-					run: () => {
-						const note = byName.get(n);
-						if (note) void this.startLearn(note, "What have I been getting wrong on this note, and what do I need to understand to fix it?");
-					},
-				});
-			}
-			if (openNote) {
-				suggestions.push({
-					label: `Walk me through this note: ${openNote.basename}`,
-					detail: howItHasGone(openNote.basename),
-					run: () => void this.startLearn(openNote, "Walk me through the main ideas in this note."),
-				});
-			}
+		// What was missed is what is worth having explained: the note with the most misses.
+		const worst = [...perNote].sort((a, b) => b[1] - a[1])[0]?.[0];
+		const worstNote = worst === undefined ? undefined : byName.get(worst);
+		if (worst !== undefined && worstNote) {
+			asks.push({
+				label: `Explain what I missed: ${worst}`,
+				detail: `Missed: ${listSome([...new Set(missedLabels.get(worst) ?? [])])}`,
+				run: () => void this.startLearn(worstNote, "What have I been getting wrong on this note, and what do I need to understand to fix it?"),
+			});
 		}
-		if (!learning && missed.length) {
-			suggestions.push({ label: "Retry my misses", detail: missesLine([...perNote]), count: String(missed.length), run: () => begin(notesOf(missed), true, missed) });
+		if (missed.length) {
+			tests.push({ label: "Retry my misses", detail: missesLine([...perNote]), count: String(missed.length), run: () => begin(notesOf(missed), true, missed) });
 		}
-		const dueNow = learning ? 0 : dueConceptCount(concepts, isEligible);
+		const dueNow = dueConceptCount(concepts, isEligible);
 		if (dueNow > CATCH_UP) {
-			suggestions.push({
+			tests.push({
 				label: "Catch up",
 				detail: `The ${CATCH_UP} most pressing now. The other ${dueNow - CATCH_UP} come back over the coming days`,
 				count: `${CATCH_UP} of ${dueNow}`,
@@ -1510,7 +1510,7 @@ export class SessionView extends ItemView {
 				.filter((cm) => isEligible(cm.note) && !!cm.dueAt && new Date(cm.dueAt) <= new Date() && cm.correct + cm.partial + cm.incorrect > 0)
 				.map((cm) => cm.dueAt as string)
 				.sort()[0];
-			suggestions.push({
+			tests.push({
 				label: "Review what is due",
 				detail: oldest ? `Waiting longest since ${shortDate(oldest)}` : undefined,
 				count: String(dueNow),
@@ -1518,7 +1518,7 @@ export class SessionView extends ItemView {
 			});
 		}
 		if (dueNow > 0) {
-			suggestions.push({
+			tests.push({
 				label: "Flashcards",
 				detail: "Flip through what is due and rate yourself. No AI, so no wait and no credits",
 				run: () => void this.startCards(),
@@ -1528,11 +1528,11 @@ export class SessionView extends ItemView {
 				},
 			});
 		}
-		const untested = learning ? [] : untestedFiles(eligible, concepts);
+		const untested = untestedFiles(eligible, concepts);
 		if (untested.length && untested.length < eligible.length) {
 			// Named by the notes the rest lean on most: the ones most linked to.
 			const first = mostLinked(untested, this.app.metadataCache.resolvedLinks).map((f) => f.basename);
-			suggestions.push({
+			tests.push({
 				label: "Something new",
 				detail: `Not tested yet. The most linked-to: ${listSome(first)}`,
 				count: String(untested.length),
@@ -1541,85 +1541,72 @@ export class SessionView extends ItemView {
 		}
 		// What was last asked about in Learn and not tested since: the check that turns
 		// an explanation into something known.
-		if (!learning) {
-			const asked = this.lastLearnedUntested(byName);
-			if (asked && asked !== openNote) {
-				suggestions.push({
-					label: `Test what I asked about: ${asked.basename}`,
-					detail: `Asked about in Chat, not tested since. ${howItHasGone(asked.basename)}`,
-					run: () => begin([asked], false),
-					check: async () => ((await this.enoughToTest(asked)) ? null : "Too short to test"),
-				});
-			}
-		}
-		if (!learning && openNote) {
-			suggestions.push({
-				label: `This note: ${openNote.basename}`,
-				detail: howItHasGone(openNote.basename),
-				run: () => begin([openNote], false),
-				check: async () => ((await this.enoughToTest(openNote)) ? null : "Too short to test"),
+		const asked = this.lastLearnedUntested(byName);
+		if (asked && asked !== openNote) {
+			tests.push({
+				label: `Test what I asked about: ${asked.basename}`,
+				detail: `Asked about in Chat, not tested since. ${howItHasGone(asked.basename)}`,
+				run: () => begin([asked], false),
+				check: async () => ((await this.enoughToTest(asked)) ? null : "Too short to test"),
 			});
 		}
+		const testNote = (note: TFile, label: string, detail: string): HomeSuggestion => ({
+			label,
+			detail,
+			run: () => begin([note], false),
+			check: async () => ((await this.enoughToTest(note)) ? null : "Too short to test"),
+		});
+		const walkThrough = (note: TFile, detail: string): HomeSuggestion => ({
+			label: `Walk me through ${note.basename}`,
+			detail,
+			run: () => void this.startLearn(note, "Walk me through the main ideas in this note."),
+		});
+		const copyOut: HomeSuggestion = {
+			label: "Turn a photo, scan or PDF into a note",
+			detail: "Handwriting, slides and scanned pages, copied out with their formulas",
+			run: () => void this.plugin.copyToNote().finally(() => this.refreshIfOnStartScreen()),
+		};
 
-		// Someone new, with nothing tested and no conversation yet: the same few ways in
-		// whichever side is showing, on the note they have open or edited last.
+		// Someone new, with nothing tested and no conversation yet: a few ways in, on the
+		// note they have open or edited last.
 		const isNew = !Object.values(concepts).some((cm) => cm.correct + cm.partial + cm.incorrect > 0) && !this.recentSessions().length;
+		const rows: HomeSuggestion[] = [];
 		if (isNew) {
-			suggestions.length = 0;
 			const study = eligible.filter((f) => this.looksLikeStudyNote(f));
 			const note = startingNote(openNote && study.includes(openNote) ? openNote : null, study);
 			if (note) {
 				const where = note === openNote ? "The note you have open" : "The note you edited last";
-				suggestions.push({
-					label: `Test me on ${note.basename}`,
-					detail: where,
-					run: () => begin([note], false),
-					check: async () => ((await this.enoughToTest(note)) ? null : "Too short to test"),
-				});
-				suggestions.push({
-					label: `Walk me through ${note.basename}`,
-					detail: where,
-					run: () => void this.startLearn(note, "Walk me through the main ideas in this note."),
-				});
+				rows.push(walkThrough(note, where), testNote(note, `Test me on ${note.basename}`, where));
 			}
 			// A vault with little in it may have nothing that passes as testable.
 			if (study.length < 3) {
-				suggestions.push({
+				const sample: HomeSuggestion = {
 					label: "Try it on a sample note",
 					detail: "A short note on how memory works, added to your vault",
 					run: () => void this.startOnSample(),
-				});
+				};
+				rows.push(sample);
+				tests.push(sample);
 			}
 			if (eligible.length > 1) {
 				const links = this.app.metadataCache.resolvedLinks;
 				const first = mostLinked(eligible, links);
 				const linked = Object.values(links).some((targets) => first[0]?.path in targets);
 				const names = listSome(first.map((f) => f.basename));
-				suggestions.push({
-					label: linked ? "Test me on my key notes" : "Test me on my notes",
+				tests.push({
+					label: linked ? "My key notes" : "My notes",
 					detail: linked ? `The most linked-to: ${names}` : names,
-					count: String(eligible.length),
 					run: () => begin(first, false),
 				});
 			}
+			rows.push(copyOut);
+		} else {
+			rows.push(...asks, ...tests.slice(0, 1), copyOut);
+			if (openNote && openNote !== worstNote) rows.push(walkThrough(openNote, howItHasGone(openNote.basename) || "The note you have open"));
 		}
 
-		if (learning) {
-			suggestions.push({
-				label: "Turn a photo, scan or PDF into a note",
-				detail: "Handwriting, slides and scanned pages, copied out with their formulas",
-				run: () => void this.plugin.copyToNote().finally(() => this.refreshIfOnStartScreen()),
-			});
-		}
-
-		renderChatHome(screen, {
-			suggestionsLabel: isNew ? "Get started" : undefined,
-			mode: this.homeMode,
-			setMode: (mode) => {
-				this.homeMode = mode;
-				this.renderStart();
-			},
-			suggestions,
+		renderHome(screen, {
+			suggestions: rows.slice(0, 3),
 			// The last conversation or session, titled by what it was about.
 			last:
 				this.recentSessions()
@@ -1639,27 +1626,34 @@ export class SessionView extends ItemView {
 			openNote: openNote?.basename ?? null,
 			engine: this.engineForHome(),
 			model: this.modelForHome(),
-			prompts: learning ? { open: (at, use) => this.promptsMenu(at, use) } : null,
-			...(learning ? { pick: this.pickSource(), attach: (input: HTMLTextAreaElement) => attachImagePaste(this.app, input, () => this.app.workspace.getActiveFile()?.path ?? "") } : {}),
-			level: learning && (this.agentProgram() || this.modelHasTools()) ? this.levelForHome() : null,
-			placeholder: learning ? "Ask anything, or say what to do" : "Say what to test, or just press Get grilled",
-			sendLabel: learning ? "Send" : "Get grilled",
+			prompts: { open: (at, use) => this.promptsMenu(at, use) },
+			pick: this.pickSource(),
+			attach: (input) => attachImagePaste(this.app, input, () => this.app.workspace.getActiveFile()?.path ?? ""),
+			level: this.agentProgram() || this.modelHasTools() ? this.levelForHome() : null,
+			placeholder: "Ask, or say what to change in your notes",
 			send: (text, withOpenNote) => {
-				if (learning) {
-					if (!text) {
-						new Notice("Grill: type what you want to ask.", 5000);
-						return;
-					}
-					// With its chip taken off, the open note is not what this is about.
-					void this.askVault(text, eligible, withOpenNote ? openNote : null);
+				if (!text) {
+					new Notice("Grill: type what you want to ask.", 5000);
 					return;
 				}
+				// With its chip taken off, the open note is not what this is about.
+				void this.askVault(text, eligible, withOpenNote ? openNote : null);
+			},
+			test: (text, withOpenNote, at) => {
 				// The chip is what the test is on; taken off, Grill picks.
-				const chip = withOpenNote && openNote ? [openNote] : null;
-				// Nothing typed, or nothing that names anything ("give me a fresh test"):
-				// the chip decides.
-				if (!text || !askedWords(text).length) {
-					begin(chip, false);
+				const chip = withOpenNote && openNote ? openNote : null;
+				if (!text) {
+					const picks: HomeSuggestion[] = [
+						...(chip ? [testNote(chip, `This note: ${chip.basename}`, "")] : []),
+						{ label: "Whatever needs it most", run: () => begin(null, false) },
+						...tests,
+					];
+					this.testMenu(at, picks);
+					return;
+				}
+				// Nothing that names anything ("give me a fresh test"): the chip decides.
+				if (!askedWords(text).length) {
+					begin(chip ? [chip] : null, false);
 					return;
 				}
 				// A name tests that note or folder.
@@ -1675,7 +1669,7 @@ export class SessionView extends ItemView {
 					if (this.screen !== "start") return;
 					const about = matchContent(text, read);
 					if (!about.length) {
-						new Notice(`Grill: no note matches "${text}". Name a note or folder, or clear the box and press Get grilled.`, 8000);
+						new Notice(`Grill: no note matches "${text}". Name a note or folder, or clear the box and press Test me.`, 8000);
 						return;
 					}
 					new Notice(`Grill: no note is called that. Testing you on ${listSome(about.map((f) => f.basename))}, where it comes up.`, 8000);
@@ -1688,6 +1682,21 @@ export class SessionView extends ItemView {
 		});
 		this.importOffer(screen);
 		this.creditsRing(screen);
+	}
+
+	/** What there is to test, as a list at the button. */
+	private testMenu(at: HTMLElement, picks: HomeSuggestion[]): void {
+		const menu = new Menu();
+		for (const p of picks) {
+			menu.addItem((i) =>
+				i.setTitle(p.count ? `${p.label} (${p.count})` : p.label).onClick(async () => {
+					const why = await p.check?.();
+					if (why) new Notice(`Grill: ${p.label}. ${why}.`, 5000);
+					else p.run();
+				}),
+			);
+		}
+		this.menuAt(at, menu);
 	}
 
 	/** Asked once, on a computer that has Claude Code or Codex conversations: bring in the
@@ -3010,35 +3019,38 @@ export class SessionView extends ItemView {
 		}
 	}
 
-	/** Node/edge colours resolved from the current theme (canvas can't read CSS vars). */
-	/** The graph now lives inside the arcade screen (see .grill-arcade-screen), which is
-	 * a fixed dark palette by design, not the active theme — so unlike before, this
-	 * reads Grill's own arcade tokens rather than theme/semantic ones. Canvas can't
-	 * resolve CSS variables itself, so they're still resolved here via getComputedStyle
-	 * and handed over as plain color strings; the fallbacks are the arcade hexes
-	 * directly, not theme-neutral guesses. */
+	/** The map's colours as the stylesheet has them now. A canvas can't read a CSS
+	 * variable, and Grill's point at Obsidian's, so each is read back through an element
+	 * wearing it, which gives a plain colour whatever it was written as. */
 	private mapPalette(): MapPalette {
+		const probe = this.contentEl.createSpan();
 		const view = this.contentEl.ownerDocument.defaultView ?? window;
-		const cs = view.getComputedStyle(this.contentEl);
-		const v = (name: string, fallback: string): string => cs.getPropertyValue(name).trim() || fallback;
-		return {
-			known: v("--grill-gold-lit", "#ffe98a"),
-			struggling: v("--grill-flame-hot", "#ff5a1f"),
-			accent: v("--grill-accent", "#ff8c2b"),
-			gold: v("--grill-gold", "#ffd23f"),
-			// Grey/dim, not lit — "never studied" isn't a position on the mastery gradient
-			// or a colour any dashboard stat tile owns, so it gets its own dormant tone
-			// (Grill's own established "muted" token, not Obsidian's --text-muted: the
-			// arcade screen is fixed-dark, and that one resolves to dark ink on a light
-			// Obsidian theme — see .grill-arcade-screen's own comment on this).
-			unpracticed: v("--grill-dim", "#c9a875"),
-			edge: v("--grill-grid", "#3a1c0a"),
-			edgeInherited: v("--grill-ember-dark", "#5c1400"),
-			edgeProven: v("--grill-gold", "#ffd23f"),
-			text: v("--grill-ink", "#ffe98a"),
-			ring: v("--grill-gold", "#ffd23f"),
-			surface: v("--grill-screen-deep", "#0f0904"),
+		const v = (name: string): string => {
+			probe.style.setProperty("color", `var(${name})`);
+			return view.getComputedStyle(probe).color;
 		};
+		const palette = {
+			known: v("--grill-map-known"),
+			struggling: v("--grill-flame-hot"),
+			accent: v("--grill-accent"),
+			gold: v("--grill-gold"),
+			// Dim, not lit: "never studied" isn't a position between known and not known.
+			unpracticed: v("--grill-dim"),
+			edge: v("--grill-grid"),
+			edgeInherited: v("--grill-ember-dark"),
+			edgeProven: v("--grill-gold"),
+			text: v("--grill-ink"),
+			ring: v("--grill-gold"),
+			surface: v("--grill-screen-deep"),
+		};
+		probe.remove();
+		return palette;
+	}
+
+	/** The look, or Obsidian's light or dark mode, has changed: the map is the one thing
+	 * the stylesheet can't repaint. */
+	recolour(): void {
+		if (this.map) this.map.setPalette(this.mapPalette());
 	}
 
 	/** Draw the learning graph over the eligible notes into `host`. Loads concepts + saved
@@ -3046,7 +3058,7 @@ export class SessionView extends ItemView {
 	 * canvas controller. Bounded to MAP_NODE_CAP nodes (practised notes + neighbours).
 	 * Purely a display: its filter chips (including "Untested") only ever restrict what's
 	 * drawn here (see `rebuildMap` below), never the session scope — that's Custom
-	 * Study's job now (renderStart), a deliberately separate action from "Get grilled". */
+	 * Study's job now (renderStart), a deliberately separate action from "Test me". */
 	private async renderMap(host: HTMLElement): Promise<void> {
 		const toolbar = host.createDiv({ cls: "grill-graph-toolbar" });
 		const canvas = host.createEl("canvas", { cls: "grill-graph" });
@@ -3247,7 +3259,7 @@ export class SessionView extends ItemView {
 			};
 			// Untested used to be a special case here — its own chip that changed the
 			// session scope (via onSelectScope) rather than just the map, sitting one click
-			// from "Get grilled" with no visual difference from its purely-cosmetic
+			// from "Test me" with no visual difference from its purely-cosmetic
 			// siblings. Folded into filterDefs above like the rest: purely a map display
 			// now. Studying just what's untested is still possible, deliberately, via
 			// Custom Study's own "Untested" checkbox (renderStart) instead.
@@ -3321,7 +3333,7 @@ export class SessionView extends ItemView {
 			this.threadHistory(wrap, this.results);
 		}
 		const box = wrap.createDiv({ cls: "grill-loading" });
-		setIcon(box.createDiv({ cls: "grill-flame-spin" }), GRILL_ICON);
+		renderGrillFlame(box.createDiv({ cls: "grill-flame-spin" }));
 		box.createEl("p", { text: title, cls: "grill-loading-title" });
 		box.createEl("p", { text: detail, cls: "grill-meta" });
 		if (onCancel) {
@@ -5478,7 +5490,7 @@ export class SessionView extends ItemView {
 				if (epoch !== this.sessionEpoch) return;
 				// Keep what was already answered: this path used to drop straight to the
 				// home screen with the session's grades still only in memory, so the next
-				// "Get grilled" reloaded from disk and a single 429 cost the whole session.
+				// "Test me" reloaded from disk and a single 429 cost the whole session.
 				await this.flush();
 				const kept = this.results.length ? ` Your ${this.results.length} answer(s) so far are saved.` : "";
 				this.tellError(e, kept);
@@ -5816,7 +5828,7 @@ export class SessionView extends ItemView {
 					// isn't on — Study intensity is the control that actually governs it now.
 					cappedOut
 						? s.newConceptsPerDay === 0
-							? `Grill: nothing due, and new concepts per day is set to 0, so "Get grilled" won't introduce new material. Raise it under Settings → Study intensity (or Tuning, for the exact number), or use "Review N due now" / "Grill this note/folder" instead.`
+							? `Grill: nothing due, and new concepts per day is set to 0, so a test won't introduce new material. Raise it under Settings → Study intensity (or Tuning, for the exact number), or use "Review N due now" / "Grill this note/folder" instead.`
 							: `Grill: that's all the new material for today: you've hit your daily limit of ${s.newConceptsPerDay} new concepts. Come back tomorrow, or raise it under Settings → Study intensity.`
 						: "Grill: couldn't find concepts to quiz in these notes.",
 					10000,

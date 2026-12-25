@@ -7,6 +7,7 @@
  * Keys, engines, models and Grill Cloud are never among them. A change goes through
  * the same permission card as a change to a note (see vaulttools.ts).
  */
+import { LOOK_NAMES, LOOKS, type Look } from "./look";
 import type { ToolCall, ToolSpec } from "./stream";
 
 /** How hard the schedule pushes, as one choice instead of four numbers. Each preset is a
@@ -64,6 +65,7 @@ export interface StudySettings {
 	includedFolders: string[];
 	testHints: boolean;
 	sounds: boolean;
+	look: Look;
 }
 
 export interface SettingsPort {
@@ -173,14 +175,24 @@ const SPECS: Spec[] = [
 		shown: (s) => (s.sounds ? "on" : "off"),
 		check: (v) => (typeof v === "boolean" ? { ok: { sounds: v }, shown: v ? "on" : "off" } : { error: "sounds must be true or false." }),
 	},
+	{
+		name: "look",
+		label: "Look",
+		about: "How Grill looks: obsidian (matches the Obsidian theme) or arcade (Grill's arcade cabinet). Both work in light and dark mode.",
+		shown: (s) => LOOK_NAMES[s.look],
+		check: (v) => {
+			const look = LOOKS.find((l) => l === v);
+			return look ? { ok: { look }, shown: LOOK_NAMES[look] } : { error: "look must be obsidian or arcade." };
+		},
+	},
 ];
 
 /** How Grill works, for questions about it: what the model reads before answering one. */
-export const GRILL_GUIDE = `Grill is an Obsidian plugin. It opens in a side pane (the flame icon, or the command "Open Grill"). Its home screen has two tabs.
+export const GRILL_GUIDE = `Grill is an Obsidian plugin. It opens in a side pane (the flame icon, or the command "Open Grill"). Its home screen has one message box with two buttons, Send and Test me. The look, matching Obsidian or an arcade cabinet, is under Appearance in settings.
 
-Chat: a conversation about your notes in which nothing is graded. It opens on the note beside it and answers from that note, the notes it links to, a map of the vault, and Grill's record of how you have done. Chat can read, search, change and create notes; a change shows a permission card first unless the level under the chat box is Auto. Plan only proposes. Every conversation is saved under Grill/Learn/. Right-click selected text and choose Grill to ask about it, explain it, rewrite it or make a note from it. The Prompts button under the box offers ready prompts and your saved ones; a saved prompt is a note in Grill/Prompts/ (command: New saved prompt), and {{selection}} in it marks where selected text goes.
+Send starts a chat: a conversation about your notes in which nothing is graded. It opens on the note beside it and answers from that note, the notes it links to, a map of the vault, and Grill's record of how you have done. Chat can read, search, change and create notes; a change shows a permission card first unless the level under the chat box is Auto. Plan only proposes. Every conversation is saved under Grill/Learn/. Right-click selected text and choose Grill to ask about it, explain it, rewrite it or make a note from it. The Prompts button under the box offers ready prompts and your saved ones; a saved prompt is a note in Grill/Prompts/ (command: New saved prompt), and {{selection}} in it marks where selected text goes.
 
-Test: Grill writes questions from your notes, you answer from memory, and each answer is marked with partial credit and feedback. Suggestions on the Test tab: Retry my misses, Review what is due, Something new, the open note, and Catch up when a backlog has built. You can also type a note or folder name to be tested on it. Typing a question instead of an answer gets help, and the record notes that help was needed.
+Test me starts a test: Grill writes questions from your notes, you answer from memory, and each answer is marked with partial credit and feedback. With nothing typed, Test me lists what there is to test: the open note, Retry my misses, Review what is due, Flashcards, Something new, and Catch up when a backlog has built. Type a note or folder name first to be tested on that. Typing a question instead of an answer gets help, and the record notes that help was needed.
 
 Schedule: Grill tracks each concept in a note (headings, definitions, bold terms, formulas, flashcards) on its own, on FSRS, the spaced-repetition scheme Anki uses. Right answers come back later, wrong ones sooner, and questions get harder as a concept is recalled. Editing a note reopens only the parts that changed. After enough reviews Grill fits the schedule to how you forget.
 

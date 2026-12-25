@@ -12,6 +12,7 @@ function rec(tag = "div", o: { cls?: string; text?: string } = {}): any {
 	};
 	el.createDiv = (opts?: any) => add("div", opts);
 	el.createSpan = (opts?: any) => add("span", opts);
+	el.createSvg = (tag: string, opts?: any) => add(tag, opts);
 	el.createEl = (t: string, opts?: any) => add(t, opts);
 	el.addClass = (c: string) => void (el.cls += ` ${c}`);
 	el.empty = () => void (el.kids = []);

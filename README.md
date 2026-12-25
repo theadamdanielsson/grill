@@ -12,9 +12,9 @@ Featured in [This Week in Obsidian #44](https://thisweekinobsidian.substack.com/
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/play-dark.svg"><img src="docs/icons/play.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> How to use it
 
-1. **Start free.** On first run, press Start free. That is Grill Cloud: no API key, no sign-up, and a few free credits to try it. When the credits run out, Grill offers the monthly plan and the other ways to run it: Claude Code, Codex or opencode on your computer, or your own API key or Ollama. To start on one of those instead, press "Other ways to run Grill" under the button. The home screen then offers a first step on the note you have open: a short test, or a walk through it.
+1. **Start free.** On first run, pick what to do first: ask about your notes, clean up a note, or be tested on one. That starts Grill Cloud: no API key, no sign-up, and a few free credits to try it. When the credits run out, Grill offers the monthly plan and the other ways to run it: Claude Code, Codex or opencode on your computer, or your own API key or Ollama. To start on one of those instead, press "Other ways to run Grill" at the bottom.
 2. **Chat.** Ask about the note you have open, or tell Grill what to do with it. It can explain, summarise, find things across the vault, read the web, use your MCP servers and skills, and edit or create notes, asking your permission before a change.
-3. **Test.** Switch to Test and press **Get grilled**. Grill writes questions from your notes and marks what you type back, with partial credit and specific feedback. What you missed comes back sooner in the schedule.
+3. **Test.** Press **Test me** and choose what to be tested on. Grill writes questions from your notes and marks what you type back, with partial credit and specific feedback. What you missed comes back sooner in the schedule.
 
 The home screen suggests where to go from your record: the questions you last missed, the notes not yet tested, the note you have open. Specifically, each suggestion states a fact (how many concepts are known, what was missed last time) and leaves the choice of what matters to you.
 
@@ -37,7 +37,7 @@ The home screen suggests where to go from your record: the questions you last mi
 - **`@` and `/` in the box:** `@` brings a note into the message and `/` picks a prompt. On Claude Code, your own commands and skills are in the list too.
 - **Replies as they are written:** Chat streams its answer, and a reply can be inserted at the cursor or saved as a note.
 - **Finds links you are missing:** spots notes that belong together and offers to add the `[[link]]`.
-- **A theme to match:** [Grill, the theme](https://github.com/theadamdanielsson/grill-theme) puts the rest of Obsidian in the same colours, dark and light.
+- **A theme to match:** [Grill, the theme](https://github.com/theadamdanielsson/grill-theme) puts the rest of Obsidian in the arcade colours, dark and light. Set **Look** to Arcade in Grill's settings to go with it.
 
 ### Studying your notes
 

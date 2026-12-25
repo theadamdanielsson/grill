@@ -1,11 +1,11 @@
 /**
- * The home screen as a chat: what Grill suggests doing, and a box to say what you
- * want instead.
+ * The home screen: a few things worth doing, and one box to say what you want instead.
  *
  * Draws only. What each suggestion starts, and what a typed message means, is decided
  * by the view that calls this; nothing here reads or changes the record.
  */
 
+import { renderGrillFlame } from "./icon";
 import { attachPicker, type PickSource } from "./mention";
 
 export interface HomeSuggestion {
@@ -32,14 +32,7 @@ export interface HomeCredits {
 	label: string;
 }
 
-export type HomeMode = "chat" | "test";
-
 export interface HomeData {
-	/** Chat: you ask or say what to do, nothing graded. Test: Grill asks and it counts. */
-	mode: HomeMode;
-	setMode(mode: HomeMode): void;
-	/** The heading over the suggestions, when not "Suggestions". */
-	suggestionsLabel?: string;
 	suggestions: HomeSuggestion[];
 	/** The conversation or session last had, to pick up from. */
 	last: HomeRecent | null;
@@ -62,10 +55,12 @@ export interface HomeData {
 	/** Lets pictures be pasted or dropped into the box. */
 	attach?(input: HTMLTextAreaElement): void;
 	placeholder: string;
-	sendLabel: string;
-	/** What was typed, trimmed (empty when Send was pressed on an empty box), and
-	 * whether the open note's chip was still on. */
+	/** Ask or say what to do: nothing is graded. What was typed, trimmed (empty when
+	 * pressed on an empty box), and whether the open note's chip was still on. */
 	send(text: string, withOpenNote: boolean): void;
+	/** Be asked instead, and have it count. The same two, and the button, for a list of
+	 * what there is to test when nothing was typed. */
+	test(text: string, withOpenNote: boolean, at: HTMLElement): void;
 	showProgress: () => void;
 	showQuestions: () => void;
 	showChats: () => void;
@@ -90,50 +85,31 @@ export function renderCreditsRing(parent: HTMLElement, c: HomeCredits): void {
 	left.setAttribute("transform", "rotate(-90 12 12)");
 }
 
-/** Everything on the home screen under the tiles: one panel with the two modes as tabs
- * across its top, what the record suggests, and the box. The box is the screen: it takes
- * whatever height is left, at the foot, where a chat's box is. The rows above it are
- * suggestions, a few things the record has a reason to point at, not the way in. */
-export function renderChatHome(screen: HTMLElement, d: HomeData): void {
-	const panel = screen.createDiv({ cls: "grill-home-panel" });
-	const modes = panel.createDiv({ cls: "grill-home-modes", attr: { role: "group", "aria-label": "Mode" } });
-	for (const [mode, label] of [["chat", "Chat"], ["test", "Test"]] as const) {
-		const b = modes.createEl("button", { cls: "grill-home-mode", text: label, attr: { type: "button", "aria-pressed": String(d.mode === mode) } });
-		b.toggleClass("is-on", d.mode === mode);
-		b.onclick = () => {
-			if (d.mode !== mode) d.setMode(mode);
+/** The screen, top to bottom: Grill's name and the way to its other screens, what the
+ * record suggests, and the box at the foot, where a chat's box is. One box does both
+ * things Grill does: Send asks it something, Test me has it ask you. */
+export function renderHome(screen: HTMLElement, d: HomeData): void {
+	const head = screen.createDiv({ cls: "grill-home-head" });
+	const brand = head.createDiv({ cls: "grill-home-brand" });
+	renderGrillFlame(brand);
+	brand.createSpan({ cls: "grill-home-name", text: "Grill" });
+	const nav = head.createDiv({ cls: "grill-home-links" });
+	for (const [text, run] of [["Chats", d.showChats], ["Progress", d.showProgress], ["Questions", d.showQuestions]] as const) {
+		nav.createEl("button", { cls: "grill-home-nav", text, attr: { type: "button" } }).onclick = run;
+	}
+
+	const body = screen.createDiv({ cls: "grill-home-body" });
+	const list = body.createDiv({ cls: "grill-home-suggestions" });
+	for (const s of d.suggestions) {
+		const row = drawRow(list, s);
+		row.onclick = () => {
+			list.querySelectorAll("button").forEach((b) => (b.disabled = true));
+			s.run();
 		};
 	}
-	const body = panel.createDiv({ cls: "grill-home-body" });
-
-	if (d.suggestions.length) {
-		const list = body.createDiv({ cls: "grill-home-suggestions" });
-		list.createDiv({ cls: "grill-home-label", text: d.suggestionsLabel ?? "Suggestions" });
-		for (const s of d.suggestions) {
-			const row = list.createEl("button", { cls: "grill-home-suggestion", attr: { type: "button" } });
-			const words = row.createSpan({ cls: "grill-home-suggestion-words" });
-			words.createSpan({ cls: "grill-home-suggestion-label", text: s.label });
-			if (s.detail) words.createSpan({ cls: "grill-home-suggestion-detail", text: s.detail });
-			if (s.count) row.createSpan({ cls: "grill-home-suggestion-count", text: s.count });
-			void s.check?.().then((reason) => {
-				if (!reason || !row.isConnected) return;
-				row.disabled = true;
-				row.createSpan({ cls: "grill-meta grill-home-suggestion-why", text: reason });
-			});
-			row.onclick = () => {
-				list.querySelectorAll("button").forEach((b) => (b.disabled = true));
-				s.run();
-			};
-		}
-	}
-
 	if (d.last) {
 		const last = d.last;
-		const row = body.createEl("button", { cls: "grill-home-last", attr: { type: "button" } });
-		const what = row.createSpan();
-		what.createSpan({ cls: "grill-meta", text: "Last: " });
-		what.createSpan({ text: last.title });
-		row.onclick = () => last.open();
+		drawRow(list, { label: last.title, detail: "Pick up where you left off" }).onclick = () => last.open();
 	}
 
 	const box = body.createDiv({ cls: "grill-home-box" });
@@ -148,41 +124,48 @@ export function renderChatHome(screen: HTMLElement, d: HomeData): void {
 			chips.remove();
 		};
 	}
-	const input = box.createEl("textarea", {
-		cls: "grill-home-input",
-		attr: { placeholder: d.placeholder, "aria-label": d.mode === "chat" ? "Message" : "What to be tested on" },
-	});
+	const input = box.createEl("textarea", { cls: "grill-home-input", attr: { placeholder: d.placeholder, "aria-label": "Message" } });
 	if (d.pick) attachPicker(input, d.pick);
 	d.attach?.(input);
 	const bar = box.createDiv({ cls: "grill-home-bar" });
-	const picks = bar.createDiv({ cls: "grill-home-picks" });
-	drawPicks(picks, d, input);
-	const send = bar.createEl("button", { text: d.sendLabel, cls: "mod-cta grill-primary-cta grill-home-send", attr: { type: "button" } });
-	const go = (): void => {
+	drawPicks(bar.createDiv({ cls: "grill-home-picks" }), d, input);
+	const acts = bar.createDiv({ cls: "grill-home-acts" });
+	const test = acts.createEl("button", { text: "Test me", cls: "grill-home-test", attr: { type: "button" } });
+	const send = acts.createEl("button", { text: "Send", cls: "mod-cta grill-primary-cta grill-home-send", attr: { type: "button" } });
+	const once = (run: () => void): void => {
 		if (send.disabled) return;
-		send.disabled = true;
-		d.send(input.value.trim(), withOpenNote);
+		send.disabled = test.disabled = true;
+		run();
 		// A message that matched nothing leaves the screen up: let them try again.
 		window.setTimeout(() => {
-			if (send.isConnected) send.disabled = false;
+			if (send.isConnected) send.disabled = test.disabled = false;
 		}, 600);
 	};
+	const go = (): void => once(() => d.send(input.value.trim(), withOpenNote));
 	send.onclick = go;
+	test.onclick = () => once(() => d.test(input.value.trim(), withOpenNote, test));
 	input.addEventListener("keydown", (e) => {
 		if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();
 			go();
 		}
 	});
+}
 
-	const foot = screen.createDiv({ cls: "grill-home-foot" });
-	const link = (text: string, run: () => void): void => {
-		const b = foot.createEl("button", { cls: "grill-home-nav", text, attr: { type: "button" } });
-		b.onclick = run;
-	};
-	link("Progress", d.showProgress);
-	link("Questions", d.showQuestions);
-	link("Chats", d.showChats);
+/** One thing to do, as a line in a list: what it is, a fact about it, how much of it.
+ * Used by the home screen and the first run. */
+export function drawRow(list: HTMLElement, s: Omit<HomeSuggestion, "run">): HTMLButtonElement {
+	const row = list.createEl("button", { cls: "grill-home-suggestion", attr: { type: "button" } });
+	const words = row.createSpan({ cls: "grill-home-suggestion-words" });
+	words.createSpan({ cls: "grill-home-suggestion-label", text: s.label });
+	if (s.detail) words.createSpan({ cls: "grill-home-suggestion-detail", text: s.detail });
+	if (s.count) row.createSpan({ cls: "grill-home-suggestion-count", text: s.count });
+	void s.check?.().then((reason) => {
+		if (!reason || !row.isConnected) return;
+		row.disabled = true;
+		row.createSpan({ cls: "grill-meta grill-home-suggestion-why", text: reason });
+	});
+	return row;
 }
 
 /** The buttons under a message box: what answers, its permission level, its model, and

@@ -1,13 +1,50 @@
-/** Grill's own icon: the pixel flame from the README and the site, in one colour so it
- * sits with Obsidian's other icons and follows the theme. Drawn on Obsidian's 100x100
- * icon grid; the open band between the outer flame and the core is the yellow of the
- * coloured flame. */
+/** Grill's flame: the one in the arcade banner (docs/hero.svg), pixel for pixel, so the
+ * plugin, the README and the site carry the same mark. */
 import { addIcon } from "obsidian";
 
 export const GRILL_ICON = "grill-flame";
 
+/** One letter a pixel, dark edge to white-hot core. */
+const FLAME = [
+	"     a     ",
+	"    aba    ",
+	"    aba    ",
+	"   abbba   ",
+	"  abbcbba  ",
+	"  abcccba  ",
+	" abbcdcbba ",
+	" abcdddcba ",
+	"abbcdedcbba",
+	"abcddeddcba",
+	"abccdedccba",
+	"abbccdccbba",
+	" abbcccbba ",
+	"  aabbbaa  ",
+];
+const FLAME_COLOURS: Record<string, string> = { a: "#b91c00", b: "#ff5a1f", c: "#ffb020", d: "#ffd23f", e: "#fff2b0" };
+/** The same flame in one colour, for the ribbon, tabs and menus: solid at the edge and
+ * fading to the core, so it stays a flame and still takes the theme's icon colour. */
+const FLAME_SHADES: Record<string, number> = { a: 1, b: 1, c: 0.45, d: 0.2, e: 0 };
+
+function flameCells(): Array<{ x: number; y: number; shade: string }> {
+	return FLAME.flatMap((row, y) => [...row].flatMap((shade, x) => (shade === " " ? [] : [{ x, y, shade }])));
+}
+
 export function registerGrillIcon(): void {
-	addIcon(GRILL_ICON, '<g fill="currentColor" stroke="none" shape-rendering="crispEdges"><rect x="46.5" y="1" width="7" height="7"/><rect x="39.5" y="8" width="21" height="7"/><rect x="39.5" y="15" width="21" height="7"/><rect x="32.5" y="22" width="35" height="7"/><rect x="25.5" y="29" width="21" height="7"/><rect x="53.5" y="29" width="21" height="7"/><rect x="25.5" y="36" width="14" height="7"/><rect x="60.5" y="36" width="14" height="7"/><rect x="18.5" y="43" width="21" height="7"/><rect x="46.5" y="43" width="7" height="7"/><rect x="60.5" y="43" width="21" height="7"/><rect x="18.5" y="50" width="14" height="7"/><rect x="39.5" y="50" width="21" height="7"/><rect x="67.5" y="50" width="14" height="7"/><rect x="11.5" y="57" width="21" height="7"/><rect x="39.5" y="57" width="21" height="7"/><rect x="67.5" y="57" width="21" height="7"/><rect x="11.5" y="64" width="14" height="7"/><rect x="32.5" y="64" width="35" height="7"/><rect x="74.5" y="64" width="14" height="7"/><rect x="11.5" y="71" width="14" height="7"/><rect x="39.5" y="71" width="21" height="7"/><rect x="74.5" y="71" width="14" height="7"/><rect x="11.5" y="78" width="21" height="7"/><rect x="46.5" y="78" width="7" height="7"/><rect x="67.5" y="78" width="21" height="7"/><rect x="18.5" y="85" width="21" height="7"/><rect x="60.5" y="85" width="21" height="7"/><rect x="25.5" y="92" width="49" height="7"/></g>');
+	// Obsidian's icons are drawn on a 100x100 grid; 7 to a pixel fills it.
+	const rects = flameCells()
+		.filter((c) => FLAME_SHADES[c.shade] > 0)
+		.map((c) => `<rect x="${11.5 + c.x * 7}" y="${1 + c.y * 7}" width="7" height="7" fill-opacity="${FLAME_SHADES[c.shade]}"/>`);
+	addIcon(GRILL_ICON, `<g fill="currentColor" stroke="none" shape-rendering="crispEdges">${rects.join("")}</g>`);
+}
+
+/** The flame in its own colours. Built from real SVG nodes, as `renderFlameIcon` is. */
+export function renderGrillFlame(parent: HTMLElement): void {
+	const svg = parent.createSvg("svg", {
+		cls: "grill-flame",
+		attr: { viewBox: "0 0 11 14", "shape-rendering": "crispEdges", "aria-hidden": "true" },
+	});
+	for (const c of flameCells()) svg.createSvg("rect", { attr: { x: c.x, y: c.y, width: 1, height: 1, fill: FLAME_COLOURS[c.shade] } });
 }
 
 /** Grill's own flame silhouette for the verdict badge (7x10, crisp pixel blocks — the

@@ -394,12 +394,12 @@ export function pickConcepts(
 	now = new Date(),
 	newConceptsPerDay = 0,
 	freshPolicy: FreshContentPolicy = { share: 0.3, alwaysGuarantee: false },
-	// The daily cap exists to keep the *passive* default flow ("Get grilled", no
+	// The daily cap exists to keep the *passive* default flow ("Test me", no
 	// explicit scope) from quietly flooding a sitting with never-before-tested
 	// material day after day. It has no business throttling a session the student
 	// deliberately scoped — "Grill this note/folder", a committed Custom Study pick —
 	// where asking for everything the scope actually contains, due or not, is the
-	// point. Callers pass false for those; true (the default) is "Get grilled".
+	// point. Callers pass false for those; true (the default) is "Test me".
 	applyDailyCap = true,
 	// Concepts in an exam folder (exams.ts), and how many new ones the exams need today.
 	// Those come in ahead of other new material and past the daily cap if need be, so a
@@ -441,7 +441,7 @@ export function pickConcepts(
 	// session's pool; due/rest (review of concepts already in the schedule) are
 	// unaffected, so a session still fills normally from what's actually due. 0 means
 	// exactly what it reads as — no new concepts, ever, not "no cap" — so it's a real
-	// way to make "Get grilled" pure review, not a footgun that silently uncaps it.
+	// way to make "Test me" pure review, not a footgun that silently uncaps it.
 	// Only applies when `applyDailyCap` (false for a deliberately scoped session).
 	//
 	// Interleave BEFORE slicing to `remaining`, not after: `untested` arrives grouped by

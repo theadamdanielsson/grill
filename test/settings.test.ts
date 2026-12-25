@@ -1,3 +1,4 @@
+import { restoreDefaults } from "../src/settings/advanced";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deepFake, fakeSetting, settingNames } from "./obsidian-stub";
@@ -283,7 +284,7 @@ test("with Grill Cloud on, it has the first section and the page still has no du
 			const defs = sectionDefs(tab);
 			assert.deepEqual(
 				defs.map((d) => d.heading ?? d.name),
-				["Grill Cloud", "Chat", "Learn more", "Your own key or Ollama", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"],
+				["Grill Cloud", "Chat", "Appearance", "Learn more", "Your own key or Ollama", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"],
 			);
 			const every = names(defs);
 			assert.equal(new Set(every).size, every.length, `duplicate row names (${provider})`);
@@ -302,11 +303,11 @@ test("the searchable definitions and the classic page list the same rows", async
 		const defs = sectionDefs(tab);
 		assert.deepEqual(
 			defs.map((d) => d.type),
-			["group", "group", "group", "group", "group", "group", "group", "group", "group", "group", "group", "group"],
+			["group", "group", "group", "group", "group", "group", "group", "group", "group", "group", "group", "group", "group"],
 		);
 		assert.deepEqual(
 			defs.map((d) => d.heading ?? d.name),
-			["Chat", "Learn more", "AI", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"],
+			["Chat", "Appearance", "Learn more", "AI", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"],
 		);
 		const every = names(defs);
 		assert.equal(new Set(every).size, every.length, "duplicate row names");
@@ -323,7 +324,7 @@ test("the searchable definitions and the classic page list the same rows", async
 		assert.deepEqual(settingNames, []);
 
 		// The classic page draws exactly the same rows, in the same order, a tab at a time.
-		const headings = ["Chat", "Learn more", "AI", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"];
+		const headings = ["Chat", "Appearance", "Learn more", "AI", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"];
 		const drawn: string[] = [];
 		for (const id of ["basic", "key", "agents", "study", "advanced"]) {
 			(tab as any).tab = id;
@@ -431,6 +432,22 @@ test("someone who used Grill without AI is asked before their saved key is used"
 	// Someone who was using a model all along is not asked anything.
 	const other = { data: { settings: { provider: "anthropic", apiKeys: { anthropic: "sk-ant-live" }, models: { anthropic: "claude-sonnet-5-5" }, questionSource: "ai", gradingMode: "ai" } } as any };
 	assert.equal((await boot(other, keychain())).plugin.llmConfig().apiKey, "sk-ant-live");
+});
+
+test("Restore defaults takes the arcade look off the page as well as out of the settings", async () => {
+	const { plugin } = await boot({ data: { settings: { look: "arcade" } } }, keychain());
+	plugin.app.workspace.getLeavesOfType = () => [];
+	const put: boolean[] = [];
+	const classList = document.body.classList as unknown as { toggle: (c: string, on: boolean) => boolean };
+	const was = classList.toggle;
+	classList.toggle = (_c, on) => (put.push(on), on);
+	try {
+		await restoreDefaults({ plugin, rerender: () => undefined } as any);
+	} finally {
+		classList.toggle = was;
+	}
+	assert.equal(plugin.data.settings.look, "obsidian");
+	assert.deepEqual(put, [false]);
 });
 
 test("an answer given while an agent's answers are being folded in is kept", async () => {

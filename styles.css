@@ -47,6 +47,9 @@
 .grill-arcade-screen {
   position: relative;
   margin: 0;
+  padding: 1.1em 1.25em 1.5em;
+}
+:where(.grill-arcade) .grill-arcade-screen {
   padding: 1.3em 1.55em 1.5em;
   border: 3px solid var(--grill-ember);
   border-radius: 0;
@@ -62,11 +65,11 @@
     linear-gradient(var(--grill-gold), var(--grill-gold)) top 5px right 5px / 8px 8px no-repeat,
     linear-gradient(var(--grill-gold), var(--grill-gold)) bottom 5px left 5px / 8px 8px no-repeat,
     linear-gradient(var(--grill-gold), var(--grill-gold)) bottom 5px right 5px / 8px 8px no-repeat,
-    radial-gradient(circle, rgba(255, 178, 50, 0.13) 1px, transparent 1.4px) 0 0 / 15px 15px,
+    radial-gradient(circle, var(--grill-dots) 1px, transparent 1.4px) 0 0 / 15px 15px,
     var(--grill-screen);
 }
 /* Flame glow rising from the base of the screen, slow and low-amplitude. */
-.grill-arcade-screen::before {
+:where(.grill-arcade) .grill-arcade-screen::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -78,7 +81,7 @@
   animation: grill-flame-pulse 5.5s ease-in-out infinite;
 }
 /* Scanlines + curvature vignette, over everything but inert to clicks. */
-.grill-arcade-screen::after {
+:where(.grill-arcade) .grill-arcade-screen::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -88,7 +91,7 @@
     repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.14) 0px, rgba(0, 0, 0, 0.14) 1px, transparent 1px, transparent 3px),
     radial-gradient(125% 130% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.4) 100%);
 }
-.grill-arcade-screen > * {
+:where(.grill-arcade) .grill-arcade-screen > * {
   position: relative;
   z-index: 2;
 }
@@ -101,14 +104,26 @@
 }
 /* The wordmark, kept small — a signature in the corner of its own screen, not a hero. */
 .grill-arcade-mark {
+  margin-bottom: 0.7em;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  text-align: left;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  color: var(--grill-ink);
+}
+:where(.grill-arcade) .grill-arcade-mark {
   display: block;
   text-align: center;
+  justify-content: center;
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 0.62em;
   letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--grill-ink);
   text-shadow: 0 0 2px var(--grill-gold-white), 0 0 8px var(--grill-flame), 0 0 16px var(--grill-flame-hot);
-  margin-bottom: 0.7em;
+  font-weight: normal;
 }
 
 /* The screen commits to always-dark (a lit CRT doesn't have a light mode), so anything
@@ -117,12 +132,26 @@
  * resolve to dark ink, which is invisible on this always-dark ground. A base colour on
  * the screen itself handles plain inherited text; these handle the classes that set an
  * explicit theme-token colour of their own and so don't just inherit it. */
-.grill-arcade-screen {
+:where(.grill-arcade) .grill-arcade-screen {
   color: var(--grill-ink-dim);
-  /* The theme's muted text, once for the whole screen: every class that is muted by
-     the theme's token (.grill-meta, .grill-chip, a debrief's pattern line) reads in the
-     screen's dim ink without a pin of its own. */
+}
+/* Every class written against the theme's own names (.grill-meta, a button, a field's
+   placeholder) then reads in the cabinet's palette without a pin of its own, on a
+   light theme as on a dark one. */
+:where(.grill-arcade) .grill-arcade-screen,
+:where(.grill-arcade) .grill-wrap.grill-thread-frame {
+  --text-normal: var(--grill-ink);
   --text-muted: var(--grill-ink-dim);
+  --text-faint: var(--grill-ink-dim);
+  --text-accent: var(--grill-ink-gold);
+  --input-placeholder-color: var(--grill-ink-dim);
+  --background-primary: var(--grill-screen);
+  --background-secondary: var(--grill-screen-deep);
+  --background-modifier-border: var(--grill-ember-dark);
+  --background-modifier-form-field: var(--grill-screen-deep);
+  --background-modifier-hover: var(--grill-hover);
+  --interactive-normal: var(--grill-screen-deep);
+  --interactive-hover: color-mix(in srgb, var(--grill-flame) 14%, var(--grill-screen-deep));
 }
 .grill-arcade-screen .grill-chip-link {
   color: var(--grill-ink-gold);
@@ -155,17 +184,70 @@
   background: var(--grill-screen);
 }
 
-/* Brand: full commitment to the arcade-cabinet identity from docs/hero.svg — a fixed
-   palette, not derived from the active Obsidian theme. This is deliberate, not an
-   oversight: a lit CRT with a specific flame gradient is a chosen visual world (like a
-   neon sign or a letterpress invitation), and doesn't make sense re-tinted by whatever
-   community theme happens to be active. Fully overridable via CSS snippet if you want to
-   retint it, same as before. */
+/* Two looks, one set of names. "Match Obsidian" (the default) takes its grounds, lines and
+   lettering from whatever theme is on and adds one orange. "Arcade" is .grill-arcade on the
+   body (see look.ts). A rule for the arcade look sits right after the plain rule it changes,
+   and :where() keeps it no stronger than that rule, so a theme or snippet written against
+   these class names reaches both. */
 /* Grill's colours, on the body as well as the pane, so the pop-ups outside the pane
    (refill, exams, the model agreement) get them too. Declared on .grill-view as well:
    a theme that sets a base colour there still reaches the colours made from it. */
 body,
 .grill-view {
+  --grill-accent: #ff8c2b;
+  --grill-accent-contrast: #1a0d05;
+  --grill-screen: var(--background-primary);
+  --grill-screen-deep: var(--background-secondary);
+  --grill-gold: #ff9a3d;
+  --grill-gold-lit: #ffb066;
+  --grill-gold-white: #ffd0a0;
+  --grill-ember: var(--background-modifier-border-hover);
+  --grill-ember-deep: var(--background-modifier-border-hover);
+  --grill-ember-dark: var(--background-modifier-border);
+  --grill-flame: #ff8c2b;
+  --grill-flame-hot: #ff7d6b;
+  --grill-dim: var(--text-muted);
+  --grill-dim-2: var(--text-faint);
+  --grill-grid: var(--background-modifier-border);
+  --grill-ink: var(--text-normal);
+  --grill-ink-gold: #ff9d52;
+  --grill-ink-white: var(--text-normal);
+  --grill-ink-dim: var(--text-muted);
+  --grill-ink-accent: #ff9d52;
+  --grill-ink-flame: #ff9d52;
+  --grill-ink-hot: #ff7d6b;
+  --grill-hover: var(--background-modifier-hover);
+  --input-placeholder-color: var(--text-muted);
+  --grill-wash: rgba(255, 140, 43, 0.1);
+  --grill-map-known: #5fd38d;
+  --grill-map-shade: none;
+  --grill-radius-s: var(--radius-s, 4px);
+  --grill-radius-m: var(--radius-m, 8px);
+  /* Spacing for the study flow (question, feedback, explanation). */
+  --grill-space-xs: 0.25em;
+  --grill-space-sm: 0.5em;
+  --grill-space-md: 0.85em;
+  --grill-space-lg: 1.25em;
+}
+/* The orange and the greens and reds that carry a meaning, dark enough to read on white. */
+body:where(.theme-light),
+:where(.theme-light) .grill-view {
+  --grill-gold: #e0761a;
+  --grill-gold-lit: #c2540a;
+  --grill-gold-white: #9c3206;
+  --grill-flame-hot: #c9301c;
+  --grill-ink-gold: #9c3206;
+  --grill-ink-accent: #9c3206;
+  --grill-ink-flame: #9c3206;
+  --grill-ink-hot: #b8281a;
+  --grill-wash: rgba(194, 84, 10, 0.08);
+  --grill-map-known: #2f8f5b;
+}
+
+/* Arcade: the cabinet from docs/hero.svg. Its own palette, whatever theme is on, with the
+ * lights off in dark mode and the same cabinet in daylight in light mode. */
+body:where(.grill-arcade),
+:where(.grill-arcade) .grill-view {
   --grill-accent: #ff8c2b;
   --grill-accent-contrast: #140b07;
   --grill-screen: #140b07;
@@ -193,12 +275,35 @@ body,
   --grill-grid: #3a1c0a;
   --grill-radius-s: 3px;
   --grill-radius-m: 5px;
-  /* Spacing scale for the study flow (question/feedback/explanation) only — existing
-   * ad hoc em values elsewhere in this file are untouched. */
-  --grill-space-xs: 0.25em;
-  --grill-space-sm: 0.5em;
-  --grill-space-md: 0.85em;
-  --grill-space-lg: 1.25em;
+  --grill-hover: rgba(255, 122, 34, 0.09);
+  --grill-wash: rgba(255, 210, 63, 0.05);
+  --grill-map-known: var(--grill-gold-lit);
+  --grill-map-shade: inset 0 0 0 1px #000, inset 0 0 24px rgba(0, 0, 0, 0.55);
+  --grill-dots: rgba(255, 178, 50, 0.12);
+  --grill-hm-idle: #2c1208;
+}
+body:where(.grill-arcade.theme-light),
+:where(.grill-arcade.theme-light) .grill-view {
+  --grill-screen: #f5f1e8;
+  --grill-screen-deep: #e9e3d6;
+  --grill-gold: #e08a00;
+  --grill-gold-lit: #ffb020;
+  --grill-ember-dark: #c9a27c;
+  --grill-grid: #c9bfa9;
+  --grill-dim: #7a6650;
+  --grill-dim-2: #8a7660;
+  --grill-map-shade: inset 0 0 0 1px #c9bfa9;
+  --grill-ink: #2b1a10;
+  --grill-ink-gold: #8a4a00;
+  --grill-ink-white: #2b1a10;
+  --grill-ink-dim: #5a4a38;
+  --grill-ink-accent: #a83608;
+  --grill-ink-flame: #a83608;
+  --grill-ink-hot: #b8281a;
+  --grill-lit: none;
+  --grill-hm-idle: #ddd3c0;
+  --grill-dots: rgba(60, 44, 24, 0.1);
+  --grill-hover: rgba(176, 58, 10, 0.08);
 }
 /* Panel card: an ember-bordered box on the screen's own dark ground, the language every
  * dashboard section and the graph wrap shares. */
@@ -230,28 +335,46 @@ body,
    skirt shadow it presses into on click. The due shortcut is the ghost/secondary version
    — outlined, not filled, so the two aren't competing at the same visual weight. */
 .grill-view .grill-primary-cta {
+  border-radius: var(--grill-radius-s);
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
+  color: var(--grill-accent-contrast);
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  padding-top: 0.55em;
+  padding-bottom: 0.55em;
+  height: auto;
+  background: var(--grill-accent);
+  border: 0;
+  box-shadow: none;
+}
+:where(.grill-arcade) .grill-view .grill-primary-cta {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 0.62em;
   letter-spacing: 0.04em;
   padding-top: 0.9em;
   padding-bottom: 0.9em;
-  border-radius: var(--grill-radius-s);
-  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
   background: linear-gradient(#ffb44e, var(--grill-accent) 45%, var(--grill-ember) 100%);
-  color: var(--grill-accent-contrast);
   border: 2px solid var(--grill-gold);
   box-shadow: 0 4px 0 var(--grill-ember-deep), 0 4px 14px rgba(255, 90, 31, 0.35);
   text-shadow: 0 1px 0 rgba(255, 210, 63, 0.5);
+  font-weight: normal;
 }
 /* Explicit background on :hover/:active, not just the base rule — these are real
    <button> elements, and Obsidian's own button/.mod-cta hover styling sets its own
    theme-dependent background that can otherwise win on a light theme (see the filter
    chip fix above for the exact failure mode this avoids). */
 .grill-view .grill-primary-cta:hover {
-  background: linear-gradient(#ffb44e, var(--grill-accent) 45%, var(--grill-ember) 100%);
   filter: brightness(1.06);
+  background: var(--grill-accent);
+}
+:where(.grill-arcade) .grill-view .grill-primary-cta:hover {
+  background: linear-gradient(#ffb44e, var(--grill-accent) 45%, var(--grill-ember) 100%);
 }
 .grill-view .grill-primary-cta:active {
+  background: var(--grill-accent);
+}
+:where(.grill-arcade) .grill-view .grill-primary-cta:active {
   background: linear-gradient(#ffb44e, var(--grill-accent) 45%, var(--grill-ember) 100%);
   transform: translateY(3px);
   box-shadow: 0 1px 0 var(--grill-ember-deep), 0 1px 6px rgba(255, 90, 31, 0.3);
@@ -263,6 +386,11 @@ body,
   display: flex;
   align-items: center;
   gap: var(--grill-space-sm);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold, 600);
+  color: var(--grill-ink-dim);
+}
+:where(.grill-arcade) .grill-view .grill-section-label {
   font-family: "Grill Pixel", var(--font-monospace);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -271,7 +399,7 @@ body,
   color: var(--grill-ink-flame);
   font-weight: normal;
 }
-.grill-view .grill-section-label::after {
+:where(.grill-arcade) .grill-view .grill-section-label::after {
   content: "";
   flex: 1;
   height: 1px;
@@ -322,7 +450,7 @@ body,
 }
 .grill-chip-link {
   cursor: var(--cursor-link, pointer);
-  color: var(--text-accent);
+  color: var(--grill-ink-gold);
 }
 .grill-chip-link:hover {
   text-decoration: underline;
@@ -400,11 +528,14 @@ body,
   height: 52vh;
   min-height: 220px;
   margin: 0.7em 0;
-  border: 1px solid color-mix(in srgb, var(--grill-gold) 35%, var(--grill-ember-dark));
   border-radius: var(--grill-radius-m);
   overflow: hidden;
   background-color: var(--grill-screen-deep);
-  background-image: radial-gradient(circle, rgba(255, 178, 50, 0.11) 1px, transparent 1.4px);
+  border: 1px solid var(--grill-ember-dark);
+}
+:where(.grill-arcade) .grill-map-wrap {
+  border: 1px solid color-mix(in srgb, var(--grill-gold) 35%, var(--grill-ember-dark));
+  background-image: radial-gradient(circle, var(--grill-dots) 1px, transparent 1.4px);
   background-size: 15px 15px;
   box-shadow: var(--grill-map-shade, inset 0 0 0 1px #000, inset 0 0 24px rgba(0, 0, 0, 0.55));
 }
@@ -435,7 +566,9 @@ body,
   padding: 0.4em var(--grill-space-sm) 0.2em;
   border-bottom: 1px solid var(--grill-grid);
   background-color: var(--grill-screen-deep);
-  background-image: radial-gradient(circle, rgba(255, 178, 50, 0.11) 1px, transparent 1.4px);
+}
+:where(.grill-arcade) .grill-graph-toolbar {
+  background-image: radial-gradient(circle, var(--grill-dots) 1px, transparent 1.4px);
   background-size: 15px 15px;
 }
 /* Wraps onto a second line when the pane is too narrow: a row that scrolled sideways
@@ -449,11 +582,6 @@ body,
 /* Dim HUD tags until picked, lighting up gold-to-flame when active — matching the
    mockup's chip treatment, not a generic pill. */
 .grill-filter-chip {
-  font-family: "Grill Pixel", var(--font-monospace);
-  font-size: 0.56em;
-  letter-spacing: 0.02em;
-  padding: 0.6em 0.7em;
-  border-radius: var(--grill-radius-s);
   background: var(--grill-screen);
   color: var(--grill-ink-dim);
   border: 1px solid var(--grill-ember-dark);
@@ -462,6 +590,16 @@ body,
   white-space: nowrap;
   flex-shrink: 0;
   transition: color 0.1s ease, border-color 0.1s ease, transform 0.1s ease;
+  font-size: var(--font-ui-smaller);
+  padding: 0.35em 0.75em;
+  border-radius: 999px;
+}
+:where(.grill-arcade) .grill-filter-chip {
+  font-family: "Grill Pixel", var(--font-monospace);
+  font-size: 0.56em;
+  letter-spacing: 0.02em;
+  padding: 0.6em 0.7em;
+  border-radius: var(--grill-radius-s);
 }
 /* Obsidian/Chromium's native button styling sets its own theme-dependent background on
    several interactive states — not just :hover, which fades when the cursor leaves, but
@@ -493,10 +631,19 @@ body,
 .grill-filter-chip.is-active:focus,
 .grill-filter-chip.is-active:focus-visible,
 .grill-filter-chip.is-active:active {
-  background: linear-gradient(var(--grill-gold), var(--grill-flame));
   color: var(--grill-accent-contrast);
-  border-color: var(--grill-gold-lit);
   font-weight: var(--font-semibold, 600);
+  background: var(--grill-accent);
+  border-color: var(--grill-accent);
+  box-shadow: none;
+}
+:where(.grill-arcade) .grill-filter-chip.is-active,
+:where(.grill-arcade) .grill-filter-chip.is-active:hover,
+:where(.grill-arcade) .grill-filter-chip.is-active:focus,
+:where(.grill-arcade) .grill-filter-chip.is-active:focus-visible,
+:where(.grill-arcade) .grill-filter-chip.is-active:active {
+  background: linear-gradient(var(--grill-gold), var(--grill-flame));
+  border-color: var(--grill-gold-lit);
   box-shadow: 0 0 10px rgba(255, 210, 63, 0.35);
 }
 .grill-filter-readout {
@@ -571,7 +718,7 @@ body,
  * pixel type — you're configuring the plugin, not looking at the banner), but the
  * section rule picks up the flame gradient instead of a flat color, and the heading
  * itself wears a hint of ember so it's recognizably Grill's settings page at a glance. */
-.grill-settings .setting-item-heading {
+:where(.grill-arcade) .grill-settings .setting-item-heading {
   border-top: 2px solid transparent;
   border-image: linear-gradient(90deg, var(--grill-ember), var(--grill-gold)) 1;
   margin-top: 1.4em;
@@ -900,7 +1047,7 @@ body,
   resize: vertical;
 }
 .grill-view .grill-context-input::placeholder {
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 .grill-context-check {
   display: flex;
@@ -1132,10 +1279,12 @@ body,
 .grill-block-label {
   font-size: var(--font-ui-smaller, 0.85em);
   font-weight: var(--font-semibold, 600);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   color: var(--text-muted);
   margin-bottom: 0.2em;
+}
+:where(.grill-arcade) .grill-block-label {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 .grill-your-answer {
   margin-top: var(--grill-space-sm);
@@ -1385,21 +1534,30 @@ body,
   align-items: center;
   text-align: center;
   padding: 2.5em 1.5em;
-  border: 1px solid var(--grill-ember-dark);
   border-radius: var(--grill-radius-m);
+  margin: var(--grill-space-sm) 0;
+  border: 0;
+  background-color: transparent;
+}
+:where(.grill-arcade) .grill-loading {
+  border: 1px solid var(--grill-ember-dark);
   background-color: var(--grill-screen-deep);
-  background-image: radial-gradient(circle, rgba(255, 178, 50, 0.11) 1px, transparent 1.4px);
+  background-image: radial-gradient(circle, var(--grill-dots) 1px, transparent 1.4px);
   background-size: 15px 15px;
   box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.15);
-  margin: var(--grill-space-sm) 0;
 }
 .grill-loading-title {
+  color: var(--grill-ink);
+  margin: 0.9em 0 0.4em;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+}
+:where(.grill-arcade) .grill-loading-title {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 0.62em;
   letter-spacing: 0.03em;
-  color: var(--grill-ink);
   text-shadow: 0 0 8px rgba(255, 122, 34, 0.5);
-  margin: 0.9em 0 0.4em;
+  font-weight: normal;
 }
 .grill-loading .grill-meta {
   color: var(--grill-ink-dim);
@@ -1419,8 +1577,10 @@ body,
 .grill-flame-spin {
   display: flex;
   color: var(--grill-ink-accent);
-  filter: drop-shadow(0 0 10px rgba(255, 122, 34, 0.5));
   animation: grill-flicker 1.1s ease-in-out infinite;
+}
+:where(.grill-arcade) .grill-flame-spin {
+  filter: drop-shadow(0 0 10px rgba(255, 122, 34, 0.5));
 }
 .grill-flame-spin svg {
   width: 28px;
@@ -1439,6 +1599,16 @@ body,
 body {
   --grill-max-width: 40em;
   --grill-progress-height: 3px;
+  --grill-correct: #5fd38d;
+  --grill-partial: #ffd23f;
+  --grill-incorrect: #ff7d6b;
+}
+body:where(.theme-light) {
+  --grill-correct: #1f6e43;
+  --grill-partial: #7a5b00;
+  --grill-incorrect: #b8281a;
+}
+body:where(.grill-arcade:not(.theme-light)) {
   /* Hex fallbacks: some themes don't define --color-green etc., which would
      otherwise blank the indicator (e.g. correct segments rendering gray). */
   --grill-correct: var(--color-green, #3aa675);
@@ -1585,6 +1755,15 @@ settings:
  * extra DOM needed) on a flame-bordered tile, lifted straight from docs/hero.svg. */
 .grill-stat {
   position: relative;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+  text-align: left;
+  padding: 0.7em 0.8em;
+  border: 1px solid var(--grill-ember-dark);
+  border-radius: var(--grill-radius-m);
+  background: none;
+  box-shadow: none;
+}
+:where(.grill-arcade) .grill-stat {
   text-align: center;
   padding: 0.7em 0.3em 0.55em;
   border: 2px solid var(--grill-flame);
@@ -1596,31 +1775,50 @@ settings:
     linear-gradient(var(--grill-gold), var(--grill-gold)) bottom 4px right 4px / 5px 5px no-repeat,
     linear-gradient(var(--grill-panel, #1a0f08), var(--grill-panel-deep, #130b06));
   box-shadow: inset 0 0 0 3px var(--grill-screen), inset 0 0 0 4px var(--grill-gold), inset 0 0 14px rgba(255, 90, 31, 0.12);
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.grill-stat:hover {
+:where(.grill-arcade) .grill-stat:hover {
   transform: translateY(-2px);
   box-shadow: inset 0 0 0 3px var(--grill-screen), inset 0 0 0 4px var(--grill-gold), inset 0 0 20px rgba(255, 90, 31, 0.22), 0 4px 16px -6px rgba(255, 90, 31, 0.5);
 }
 .grill-stat-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.6em;
+  line-height: 1.2;
+  font-weight: var(--font-semibold, 600);
+  color: var(--grill-ink);
+}
+:where(.grill-arcade) .grill-stat-value {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 1.3em;
   line-height: 1.4;
   color: var(--grill-ink-accent);
-  font-variant-numeric: tabular-nums;
   text-shadow: 0 0 10px rgba(255, 140, 43, 0.5);
+  font-weight: normal;
 }
 .grill-stat-label {
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-smaller);
+  margin-top: 0.1em;
+}
+:where(.grill-arcade) .grill-stat-label {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 0.5em;
   line-height: 1.6;
   letter-spacing: 0.02em;
-  color: var(--grill-ink-dim);
   margin-top: var(--grill-space-sm);
 }
-.grill-stat-correct .grill-stat-value { color: var(--grill-ink); text-shadow: 0 0 12px rgba(255, 233, 138, 0.6); }
-.grill-stat-incorrect .grill-stat-value { color: var(--grill-ink-hot); text-shadow: 0 0 12px rgba(255, 90, 31, 0.65); }
-.grill-stat-accent .grill-stat-value { color: var(--grill-ink-gold); text-shadow: 0 0 12px rgba(255, 210, 63, 0.5); }
+:where(.grill-arcade) .grill-stat-correct .grill-stat-value {
+  color: var(--grill-ink);
+  text-shadow: 0 0 12px rgba(255, 233, 138, 0.6);
+}
+:where(.grill-arcade) .grill-stat-incorrect .grill-stat-value {
+  color: var(--grill-ink-hot);
+  text-shadow: 0 0 12px rgba(255, 90, 31, 0.65);
+}
+:where(.grill-arcade) .grill-stat-accent .grill-stat-value {
+  color: var(--grill-ink-gold);
+  text-shadow: 0 0 12px rgba(255, 210, 63, 0.5);
+}
 
 /* Meter: a labelled progress track, for anything that's honestly a fraction (concept
  * coverage per note) instead of a bare "x/y" left as plain text. Track is a lighter
@@ -1649,14 +1847,21 @@ settings:
   width: 6.5em;
   height: 6px;
   border-radius: 3px;
-  background: var(--grill-screen);
-  border: 1px solid var(--grill-ember-dark);
   overflow: hidden;
   flex-shrink: 0;
+  background: var(--background-modifier-border);
+  border: 0;
+}
+:where(.grill-arcade) .grill-meter-track {
+  background: var(--grill-screen);
+  border: 1px solid var(--grill-ember-dark);
 }
 .grill-meter-fill {
   height: 100%;
   border-radius: 2px;
+  background: var(--grill-accent);
+}
+:where(.grill-arcade) .grill-meter-fill {
   background: linear-gradient(90deg, var(--grill-ember), var(--grill-gold));
   box-shadow: 0 0 6px rgba(255, 210, 63, 0.4);
 }
@@ -1763,11 +1968,16 @@ settings:
   border-radius: 2px;
   background: var(--grill-ember-dark);
 }
-.grill-hm-0 { background: var(--grill-ember-dark); }
+.grill-hm-0 { background: var(--grill-hm-idle, var(--grill-ember-dark)); }
 .grill-hm-1 { background: color-mix(in srgb, var(--grill-gold) 28%, var(--grill-ember-dark)); }
 .grill-hm-2 { background: color-mix(in srgb, var(--grill-gold) 52%, var(--grill-ember-dark)); }
 .grill-hm-3 { background: color-mix(in srgb, var(--grill-gold) 76%, var(--grill-ember-dark)); }
-.grill-hm-4 { background: var(--grill-gold); box-shadow: 0 0 5px rgba(255, 210, 63, 0.5); }
+.grill-hm-4 {
+  background: var(--grill-gold);
+}
+:where(.grill-arcade) .grill-hm-4 {
+  box-shadow: 0 0 5px rgba(255, 210, 63, 0.5);
+}
 .grill-hm-legend {
   display: flex;
   align-items: center;
@@ -2063,7 +2273,6 @@ textarea.grill-mgmt-field {
 /* First run's one way out of Grill Cloud: there for who needs it, not a second choice. */
 .grill-onboard-quiet {
   font-size: var(--font-ui-smaller, 0.8em);
-  opacity: 0.75;
 }
 /* A session result: what was asked about, and the note it came from when there were several. */
 .grill-summary-row .grill-chip-link {
@@ -2079,7 +2288,7 @@ textarea.grill-mgmt-field {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--text-faint);
+  color: var(--text-muted);
 }
 
 /* The Grill Cloud panel: onboarding's recommended choice, and the one-time offer. */
@@ -2136,7 +2345,7 @@ textarea.grill-mgmt-field {
 }
 .grill-cloud-more summary {
   cursor: pointer;
-  color: var(--text-accent);
+  color: var(--grill-ink-gold);
 }
 .grill-cloud-more p {
   margin: 0.4em 0 0;
@@ -2205,17 +2414,25 @@ textarea.grill-mgmt-field {
   margin: 0.1em 0 0.3em;
 }
 .grill-cloud-balance-number {
+  color: var(--grill-ink);
+  font-size: 1.9em;
+  line-height: 1.1;
+  font-weight: var(--font-semibold, 600);
+}
+:where(.grill-arcade) .grill-cloud-balance-number {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 1.9em;
   line-height: 1.1;
-  color: var(--grill-ink);
   text-shadow: 0 0 8px var(--grill-flame);
+  font-weight: normal;
 }
 .grill-cloud-balance-unit {
   color: var(--grill-ink-dim);
+  font-size: var(--font-ui-smaller, 0.8em);
+}
+:where(.grill-arcade) .grill-cloud-balance-unit {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: var(--font-ui-smaller, 0.8em);
 }
 .grill-cloud-card .grill-cloud-buy {
   margin-top: 0.9em;
@@ -2339,6 +2556,9 @@ textarea.grill-mgmt-field {
   align-items: center;
   text-align: center;
   padding: 0.8em 0.9em 1em;
+  border-left: 1px solid var(--grill-ember-dark);
+}
+:where(.grill-arcade) .grill-tier {
   border-left: 1px solid rgba(255, 122, 34, 0.28);
 }
 .grill-tier:first-child {
@@ -2346,6 +2566,11 @@ textarea.grill-mgmt-field {
 }
 .grill-tier.is-best {
   border-left: 0;
+  border-radius: var(--grill-radius-m);
+  background: var(--grill-wash);
+  box-shadow: inset 0 0 0 1px var(--grill-accent);
+}
+:where(.grill-arcade) .grill-tier.is-best {
   border-radius: 6px;
   background: linear-gradient(180deg, rgba(255, 122, 34, 0.22), rgba(255, 122, 34, 0.06));
   box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.55), 0 0 22px rgba(255, 122, 34, 0.25);
@@ -2355,27 +2580,42 @@ textarea.grill-mgmt-field {
 }
 .grill-tier-flag {
   min-height: 1.2em;
+  color: var(--grill-ink-gold);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold, 600);
+}
+:where(.grill-arcade) .grill-tier-flag {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 0.6em;
   letter-spacing: 0.08em;
-  color: var(--grill-ink-gold);
+  font-weight: normal;
 }
 .grill-tier-name {
   margin-top: var(--grill-space-xs);
   color: var(--grill-ink-dim);
+  font-size: var(--font-ui-smaller, 0.8em);
+}
+:where(.grill-arcade) .grill-tier-name {
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: var(--font-ui-smaller, 0.8em);
 }
 .grill-tier-price {
   margin-top: 0.3em;
+  color: var(--grill-ink);
+  font-size: 1.45em;
+  line-height: 1.15;
+  font-weight: var(--font-semibold, 600);
+}
+:where(.grill-arcade) .grill-tier-price {
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 1.45em;
   line-height: 1.15;
-  color: var(--grill-ink);
+  font-weight: normal;
 }
 .grill-tier.is-best .grill-tier-price {
   font-size: 1.9em;
+}
+:where(.grill-arcade) .grill-tier.is-best .grill-tier-price {
   text-shadow: 0 0 2px var(--grill-gold-white), 0 0 10px var(--grill-flame), 0 0 20px var(--grill-flame-hot);
 }
 .grill-tier-unit {
@@ -2405,8 +2645,11 @@ textarea.grill-mgmt-field {
 .grill-arcade-screen .grill-tier-go button:not(.mod-cta) {
   background: transparent;
   color: var(--grill-ink-gold);
-  border: 1px solid rgba(255, 210, 63, 0.45);
   box-shadow: none;
+  border: 1px solid var(--grill-ember);
+}
+:where(.grill-arcade) .grill-arcade-screen .grill-tier-go button:not(.mod-cta) {
+  border: 1px solid rgba(255, 210, 63, 0.45);
 }
 .grill-arcade-screen .grill-tier .grill-plan-go {
   margin-top: 0;
@@ -2491,9 +2734,12 @@ textarea.grill-mgmt-field {
   color: var(--grill-accent-contrast);
   font-size: 1em;
   font-weight: var(--font-bold, 700);
-  letter-spacing: 0.02em;
   text-align: center;
   border: 0;
+  box-shadow: none;
+}
+:where(.grill-arcade) .grill-arcade-screen .grill-plan-offer button.grill-plan-go {
+  letter-spacing: 0.02em;
   box-shadow: inset 0 0 0 2px var(--grill-gold-lit), 0 0 16px rgba(255, 122, 34, 0.5);
   animation: grill-plan-glow 2.8s ease-in-out infinite;
 }
@@ -2600,13 +2846,15 @@ textarea.grill-mgmt-field {
   gap: 0.4em;
   font-size: var(--font-ui-smaller, 0.8em);
   font-weight: var(--font-semibold, 600);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   color: var(--text-muted);
   margin-bottom: 0.1em;
 }
+:where(.grill-arcade) .grill-thread-who {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
 .grill-thread-turn.is-tutor .grill-thread-who {
-  color: var(--text-accent);
+  color: var(--grill-ink-gold);
 }
 .grill-thread-text > :first-child {
   margin-top: 0;
@@ -2824,7 +3072,7 @@ textarea.grill-mgmt-field {
 }
 .grill-view button.grill-thread-open:hover {
   background: transparent;
-  color: var(--text-accent);
+  color: var(--grill-ink-gold);
   text-decoration: underline;
 }
 
@@ -2839,26 +3087,17 @@ textarea.grill-mgmt-field {
   min-height: 100%;
   box-sizing: border-box;
   padding: 1.1em 1.4em 1.5em;
+  background: var(--grill-screen);
+  color: var(--grill-ink);
+  --text-on-accent: var(--grill-accent-contrast);
+  --interactive-accent: var(--grill-accent);
+  --interactive-accent-hover: var(--grill-flame);
+  border: 0;
+}
+:where(.grill-arcade) .grill-wrap.grill-thread-frame {
   /* In a session the frame is one thin line on a plain ground: the cabinet's colours
      without its rivets, double border or dot grid, so what is read is the question. */
   border: 1px solid var(--grill-ember-dark);
-  background: var(--grill-screen);
-  color: var(--grill-ink);
-  /* These screens are written against the theme's own colour names. Inside the frame
-     those names point at the cabinet's palette, so every card, field and label in
-     the flow follows without a rule of its own, on a light theme as on a dark one. */
-  --text-normal: var(--grill-ink);
-  --text-muted: var(--grill-ink-dim);
-  --text-faint: var(--grill-ink-dim);
-  --text-accent: var(--grill-ink-gold);
-  --text-on-accent: var(--grill-accent-contrast);
-  --background-primary: var(--grill-screen);
-  --background-secondary: var(--grill-screen-deep);
-  --background-modifier-border: var(--grill-ember-dark);
-  --background-modifier-form-field: var(--grill-screen-deep);
-  --background-modifier-hover: rgba(255, 122, 34, 0.09);
-  --interactive-accent: var(--grill-accent);
-  --interactive-accent-hover: var(--grill-flame);
 }
 /* What is in the frame takes the pane's width, as the home screen does. The reading
    width the plain session screens keep made a narrow column in a wide pane. */
@@ -2882,9 +3121,11 @@ textarea.grill-mgmt-field {
 .grill-thread-kind {
   font-size: var(--font-ui-smaller, 0.8em);
   font-weight: var(--font-semibold, 600);
+  color: var(--grill-ink-dim);
+}
+:where(.grill-arcade) .grill-thread-kind {
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--grill-ink-dim);
 }
 .grill-thread-count {
   flex: 1;
@@ -2903,7 +3144,7 @@ textarea.grill-mgmt-field {
 }
 .grill-view button.grill-thread-end:hover {
   background: transparent;
-  color: var(--text-accent);
+  color: var(--grill-ink-gold);
   text-decoration: underline;
 }
 .grill-wrap.grill-thread-frame > .grill-body {
@@ -2915,9 +3156,14 @@ textarea.grill-mgmt-field {
 /* The question in hand, set apart from what was asked before it. */
 .grill-thread-frame .grill-body > .grill-question:not(.grill-question-small) {
   margin-top: var(--grill-space-sm);
+  border-radius: var(--grill-radius-m);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+:where(.grill-arcade) .grill-thread-frame .grill-body > .grill-question:not(.grill-question-small) {
   padding: var(--grill-space-md) 1em;
   border: 1px solid var(--grill-ember-dark);
-  border-radius: var(--grill-radius-m);
   background: var(--grill-screen-deep);
 }
 .grill-thread-frame .grill-body > .grill-tts-btn {
@@ -2966,16 +3212,6 @@ textarea.grill-mgmt-field {
   border: 1px solid var(--grill-ember-dark);
 }
 
-/* ---------------------------------------------------------------- chat home */
-/* The home screen as a chat: tiles, what was done lately, then what Grill suggests
- * and a box to say what you want, at the foot of the pane. */
-.grill-arcade-screen.grill-home {
-  display: flex;
-  flex-direction: column;
-}
-.grill-stats.grill-stats-link {
-  cursor: pointer;
-}
 /* Credits as a ring, in Grill Cloud's button under the box in place of its dot. */
 .grill-credits-host {
   display: flex;
@@ -2996,85 +3232,7 @@ textarea.grill-mgmt-field {
 .grill-home-engine:hover .grill-credits-left {
   stroke: var(--grill-gold-white);
 }
-.grill-home-suggestions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45em;
-}
-.grill-view button.grill-home-suggestion,
-.grill-view button.grill-home-suggestion:hover {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.8em;
-  width: 100%;
-  height: auto;
-  min-height: 2.9em;
-  padding: var(--grill-space-sm) 0.9em;
-  border: 1px solid var(--grill-ember-dark);
-  border-radius: var(--grill-radius-s);
-  background: var(--grill-screen-deep);
-  box-shadow: none;
-  color: var(--grill-ink);
-  font-size: var(--font-ui-medium);
-  text-align: left;
-  cursor: pointer;
-}
-.grill-view button.grill-home-suggestion:hover {
-  border-color: var(--grill-accent);
-  background: rgba(255, 122, 34, 0.09);
-}
-.grill-home-suggestion-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.grill-home-suggestion-count {
-  flex-shrink: 0;
-  font-family: "Grill Pixel", var(--font-monospace);
-  font-size: 0.62em;
-  color: var(--grill-ink-gold);
-}
-.grill-home-box {
-  margin-top: 0.9em;
-}
-.grill-view .grill-home-input {
-  width: 100%;
-  font-family: inherit;
-  resize: none;
-  border: 2px solid var(--grill-accent);
-  border-radius: var(--grill-radius-s);
-  background: var(--grill-screen-deep);
-  color: var(--grill-ink);
-}
-.grill-view .grill-home-input::placeholder {
-  color: var(--grill-ink-dim);
-}
-.grill-view .grill-home-input:focus {
-  border-color: var(--grill-gold);
-  box-shadow: none;
-}
-.grill-home-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.8em;
-  margin-top: var(--grill-space-sm);
-  padding-bottom: 4px;
-}
-.grill-view .grill-home-bar .grill-home-send {
-  width: auto;
-  flex-shrink: 0;
-  margin-top: 0;
-  padding-left: 1.4em;
-  padding-right: 1.4em;
-}
-.grill-home-foot {
-  display: flex;
-  gap: 1.2em;
-  margin-top: 0.9em;
-}
+
 .grill-view button.grill-home-link,
 .grill-view button.grill-home-link:hover {
   height: auto;
@@ -3095,14 +3253,7 @@ textarea.grill-mgmt-field {
 .grill-wrap.grill-thread-frame {
   padding-bottom: 2.8em;
 }
-.grill-arcade-screen.grill-home {
-  padding-bottom: 2.8em;
-}
-/* The review heatmap in the room between the recent list and the suggestions: it takes
- * the height that is left, up to a size where the days still read as days. */
-.grill-home-suggestions {
-  margin-top: 1.1em;
-}
+
 /* A rendered stretch of a fill-in-the-blank question stays in the line with its blanks. */
 .grill-blank-text p {
   display: inline;
@@ -3139,7 +3290,7 @@ textarea.grill-mgmt-field {
   font-size: var(--font-ui-small);
 }
 .grill-view .grill-thread-frame .grill-answer-stuck button:hover:not(:disabled) {
-  color: var(--text-accent);
+  color: var(--grill-ink-gold);
   text-decoration: underline;
 }
 .grill-thread-help {
@@ -3188,30 +3339,42 @@ textarea.grill-mgmt-field {
 .grill-view button.grill-home-mode:hover {
   flex: 1 1 0;
   height: auto;
-  padding: 0.75em 0;
-  border: 2px solid var(--grill-ember-dark);
   border-radius: var(--grill-radius-s);
   background: var(--grill-screen-deep);
   box-shadow: none;
   color: var(--grill-ink);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold, 600);
+  padding: 0.45em 0;
+  border: 1px solid var(--grill-ember-dark);
+}
+:where(.grill-arcade) .grill-view button.grill-home-mode,
+:where(.grill-arcade) .grill-view button.grill-home-mode:hover {
+  padding: 0.75em 0;
+  border: 2px solid var(--grill-ember-dark);
   font-family: "Grill Pixel", var(--font-monospace);
   font-size: 0.62em;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  cursor: pointer;
+  font-weight: normal;
 }
 .grill-view button.grill-home-mode:hover {
   border-color: var(--grill-accent);
 }
 .grill-view button.grill-home-mode.is-on,
 .grill-view button.grill-home-mode.is-on:hover {
+  border-color: var(--grill-ember);
+  background: var(--background-modifier-hover);
+  color: var(--grill-ink);
+}
+:where(.grill-arcade) .grill-view button.grill-home-mode.is-on,
+:where(.grill-arcade) .grill-view button.grill-home-mode.is-on:hover {
   border-color: var(--grill-accent);
   background: var(--grill-accent);
   color: var(--grill-accent-contrast);
 }
-.grill-home-modes + .grill-home-suggestions {
-  margin-top: 0.6em;
-}
+
 /* A Learn conversation: what was said, and the box to say more at the foot. */
 .grill-learn-turns {
   display: flex;
@@ -3226,14 +3389,7 @@ textarea.grill-mgmt-field {
 .grill-thread-wait {
   margin-top: 0.9em;
 }
-/* A suggestion that can't be started right now, with why in place of its count. */
-.grill-view button.grill-home-suggestion:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-.grill-home-suggestion-why {
-  flex-shrink: 0;
-}
+
 /* The older questions of a long session, folded into one line, and the list it opens. */
 .grill-thread-earlier-list {
   margin: 0;
@@ -3248,8 +3404,8 @@ textarea.grill-mgmt-field {
 .grill-view .grill-mgmt-views {
   margin: 0 0 0.8em;
 }
-.grill-view .grill-mgmt-views button.grill-home-mode,
-.grill-view .grill-mgmt-views button.grill-home-mode:hover {
+:where(.grill-arcade) .grill-view .grill-mgmt-views button.grill-home-mode,
+:where(.grill-arcade) .grill-view .grill-mgmt-views button.grill-home-mode:hover {
   padding: 0.55em 0;
   font-family: inherit;
   font-size: var(--font-ui-small);
@@ -3290,6 +3446,9 @@ textarea.grill-mgmt-field {
   cursor: pointer;
 }
 .grill-meter-row.grill-meter-row-link:hover {
+  background: var(--grill-hover);
+}
+:where(.grill-arcade) .grill-meter-row.grill-meter-row-link:hover {
   background: rgba(255, 122, 34, 0.09);
 }
 /* What has been beaten: a count that opens. */
@@ -3350,33 +3509,13 @@ textarea.grill-mgmt-field {
   object-fit: contain;
 }
 
-/* A suggestion's name, and under it the one thing the record says about it. */
-.grill-home-suggestion-words {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2em;
-  min-width: 0;
-}
-.grill-home-suggestion-detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-ui-small);
-  color: var(--grill-ink-dim);
-}
-.grill-view button.grill-home-suggestion,
-.grill-view button.grill-home-suggestion:hover {
-  padding-top: 0.6em;
-  padding-bottom: 0.6em;
-}
-
 /* Square corners throughout. Grill is drawn like an arcade cabinet: frames, tiles and
  * buttons with hard edges. Rounded cards and fields were the theme's habit showing
  * through, and read as a different product beside the tiles. Checkboxes keep theirs. */
 /* The :not(#...) names nothing: it lifts this rule above every radius set by a theme or
  * further up this file, which is what it is for. */
-.grill-arcade-screen *:not(#grill-square):not(.checkbox-container):not(.checkbox-container *),
-.grill-thread-frame *:not(#grill-square):not(.checkbox-container):not(.checkbox-container *) {
+:where(.grill-arcade) .grill-arcade-screen *:not(#grill-square):not(.checkbox-container):not(.checkbox-container *),
+:where(.grill-arcade) .grill-thread-frame *:not(#grill-square):not(.checkbox-container):not(.checkbox-container *) {
   border-radius: 0;
 }
 
@@ -3389,222 +3528,8 @@ textarea.grill-mgmt-field {
   color: var(--text-muted);
 }
 
-/* ---------------------------------------------------------------- home as a chat */
-/* The home screen is a chat with the record above it. The tiles shrink to one slim row,
- * and under them sits one panel: the two modes as tabs across its top, what the record
- * suggests, and the box, which takes whatever height is left, at the foot. */
-.grill-home .grill-start-stats {
-  margin: 0.6em 0 0.9em;
-}
-.grill-home .grill-start-stats .grill-stat {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 0 0.55em;
-  padding: var(--grill-space-sm) 0.4em 0.4em;
-}
-.grill-home .grill-start-stats .grill-stat-value {
-  font-size: 0.95em;
-}
-.grill-home .grill-start-stats .grill-stat-label {
-  margin-top: 0;
-}
-.grill-home-panel {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  border: 1px solid var(--grill-ember-dark);
-  background: var(--grill-screen);
-}
-.grill-home-panel > .grill-home-modes {
-  gap: 0;
-  margin-top: 0;
-  border-bottom: 1px solid var(--grill-ember-dark);
-}
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode,
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode:hover {
-  padding: 0.95em 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--grill-ink-dim);
-}
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode:hover {
-  color: var(--grill-ink);
-}
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode.is-on,
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode.is-on:hover {
-  border-bottom-color: var(--grill-accent);
-  background: rgba(255, 122, 34, 0.09);
-  color: var(--grill-ink-gold);
-}
-.grill-home-body {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8em;
-  min-height: 0;
-  padding: 0.9em 1em 1em;
-}
-.grill-home-label {
-  font-size: var(--font-ui-smaller);
-  font-weight: var(--font-semibold, 600);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--grill-ink-dim);
-}
-/* Suggestions are rows in a list, not the way in: no fill, and less height than the box. */
-.grill-view .grill-home-panel button.grill-home-suggestion,
-.grill-view .grill-home-panel button.grill-home-suggestion:hover {
-  min-height: 2.5em;
-  padding: 0.45em 0.8em;
-  background: transparent;
-}
-.grill-view .grill-home-panel button.grill-home-suggestion:hover {
-  background: rgba(255, 122, 34, 0.09);
-}
-.grill-home-suggestion-words {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.grill-view button.grill-home-last,
-.grill-view button.grill-home-last:hover {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 0.8em;
-  width: 100%;
-  height: auto;
-  min-height: 2em;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--grill-ink);
-  font-size: var(--font-ui-small);
-  text-align: left;
-  cursor: pointer;
-}
-.grill-view button.grill-home-last > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.grill-view button.grill-home-last > .grill-meta {
-  flex-shrink: 0;
-}
-.grill-view button.grill-home-last:hover {
-  color: var(--grill-ink-gold);
-}
-/* The box: the largest thing on the screen. The frame is the box; the field inside it
- * has no border of its own and grows with the pane. */
-.grill-home-panel .grill-home-box {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6em;
-  min-height: 15em;
-  margin-top: 0;
-  padding: 0.8em 0.9em;
-  border: 2px solid var(--grill-accent);
-  background: var(--grill-screen-deep);
-}
-.grill-home-panel .grill-home-box:focus-within {
-  border-color: var(--grill-gold);
-}
-.grill-view .grill-home-panel .grill-home-input,
-.grill-view .grill-home-panel .grill-home-input:focus,
-.grill-view .grill-home-panel .grill-home-input:hover {
-  flex: 1 1 auto;
-  min-height: 6em;
-  padding: 0.2em 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  font-size: 1.12em;
-  line-height: 1.5;
-}
-.grill-home-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4em;
-}
-.grill-home-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--grill-space-sm);
-  max-width: 100%;
-  padding: 0.2em 0.3em 0.2em 0.65em;
-  border: 1px solid var(--grill-ember-dark);
-  color: var(--grill-ink);
-  font-size: var(--font-ui-small);
-}
-.grill-home-chip > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.grill-view button.grill-home-chip-off,
-.grill-view button.grill-home-chip-off:hover {
-  flex-shrink: 0;
-  width: 1.9em;
-  height: 1.9em;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--grill-ink-dim);
-  cursor: pointer;
-}
-.grill-view button.grill-home-chip-off:hover {
-  color: var(--grill-ink-gold);
-}
-.grill-home-panel .grill-home-bar {
-  margin-top: 0;
-  padding-bottom: 0;
-}
-.grill-view button.grill-home-engine,
-.grill-view button.grill-home-engine:hover {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55em;
-  min-width: 0;
-  height: auto;
-  min-height: 2.4em;
-  padding: 0 0.75em;
-  border: 1px solid var(--grill-ember-dark);
-  background: transparent;
-  box-shadow: none;
-  color: var(--grill-ink);
-  font-size: var(--font-ui-small);
-  cursor: pointer;
-}
-.grill-view button.grill-home-engine:hover {
-  border-color: var(--grill-accent);
-}
-.grill-home-engine-dot {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  background: var(--grill-gold);
-}
-.grill-home > .grill-home-foot {
-  margin-top: 0.8em;
-}
-
 /* ---------------------------------------------------------------- claude code in chat */
-/* The buttons under the box that say what answers and at which permission level. */
-.grill-home-picks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4em;
-  min-width: 0;
-}
+
 /* What a chat turn changed, with one Undo. */
 .grill-reply-changes {
   margin-top: 0.6em;
@@ -3718,14 +3643,7 @@ textarea.grill-mgmt-field {
 .grill-learn-picks {
   margin-top: var(--grill-space-sm);
 }
-.grill-home-picks.grill-learn-picks {
-  flex: 0 0 auto;
-  align-items: center;
-}
-.grill-view button.grill-home-level,
-.grill-view button.grill-home-level:hover {
-  color: var(--grill-ink-gold);
-}
+
 /* The passage a question is about, above the box: enough of it to see which part. */
 .grill-learn-quote {
   display: flex;
@@ -3745,13 +3663,7 @@ textarea.grill-mgmt-field {
   font-size: var(--font-ui-small);
   color: var(--text-muted);
 }
-/* The model's name can be long: it is cut, the button is not stretched. */
-.grill-home-model-name {
-  max-width: 13em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 /* What Claude Code did, listed above its reply as it happens, and in one line after. */
 .grill-agent-activity {
   display: flex;
@@ -3792,10 +3704,12 @@ textarea.grill-mgmt-field {
 .grill-agent-ask-title {
   font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold, 600);
+  color: var(--grill-ink-gold);
+  overflow-wrap: anywhere;
+}
+:where(.grill-arcade) .grill-agent-ask-title {
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-accent);
-  overflow-wrap: anywhere;
 }
 .grill-agent-diff {
   display: flex;
@@ -3819,6 +3733,9 @@ textarea.grill-mgmt-field {
   text-decoration: line-through;
 }
 .grill-agent-added {
+  background: rgba(60, 170, 90, 0.14);
+}
+:where(.grill-arcade) .grill-agent-added {
   background: rgba(255, 210, 63, 0.1);
 }
 .grill-agent-ask-row {
@@ -3834,32 +3751,6 @@ textarea.grill-mgmt-field {
   flex-wrap: wrap;
   gap: 1.2em;
   margin-top: var(--grill-space-sm);
-}
-
-/* Progress and Questions: two buttons across the foot of the home screen, drawn like
- * the rest of Grill's buttons. */
-.grill-home > .grill-home-foot {
-  gap: 0.55em;
-}
-.grill-view button.grill-home-nav,
-.grill-view button.grill-home-nav:hover {
-  flex: 1 1 0;
-  height: auto;
-  padding: var(--grill-space-md) 0;
-  border: 2px solid var(--grill-flame);
-  background: var(--grill-screen-deep);
-  box-shadow: none;
-  color: var(--grill-ink);
-  font-family: "Grill Pixel", var(--font-monospace);
-  font-size: 0.62em;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.grill-view button.grill-home-nav:hover {
-  border-color: var(--grill-gold);
-  background: rgba(255, 122, 34, 0.09);
-  color: var(--grill-ink-gold);
 }
 
 /* A running plan's limits: a thin bar each, on the Grill Cloud card. */
@@ -3878,6 +3769,9 @@ textarea.grill-mgmt-field {
 }
 .grill-plan-usage-bar {
   height: 6px;
+  background: var(--background-modifier-border);
+}
+:where(.grill-arcade) .grill-plan-usage-bar {
   background: rgba(255, 122, 34, 0.15);
 }
 .grill-plan-usage-fill {
@@ -3981,72 +3875,9 @@ textarea.grill-mgmt-field {
 }
 
 /* ---------------------------------------------------------------- home in a narrow pane */
-/* Every tile stacks its number over its label, whatever the width, so the four line up;
- * the tiles shrink with the pane rather than pushing the last one off it. */
-.grill-arcade-screen.grill-home {
-  container: grill-home / inline-size;
-}
+
 .grill-stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.grill-home .grill-start-stats .grill-stat {
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 0.2em;
-  min-width: 0;
-  overflow: hidden;
-}
-.grill-home .grill-start-stats .grill-stat-value,
-.grill-home .grill-start-stats .grill-stat-label {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-@container grill-home (max-width: 330px) {
-  .grill-home .grill-start-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-/* The buttons under the box stay on one line with Send beside them (see the sizing at
- * the end of this file). Only a pane too narrow even for that puts Send on its own row. */
-.grill-home-panel .grill-home-bar {
-  flex-wrap: nowrap;
-  align-items: center;
-}
-.grill-home-picks {
-  flex: 1 1 0;
-  flex-wrap: nowrap;
-}
-.grill-view button.grill-home-engine,
-.grill-view button.grill-home-engine:hover {
-  flex: 0 0 auto;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.grill-home-engine > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.grill-home-engine > .grill-home-engine-dot {
-  flex-shrink: 0;
-}
-.grill-view .grill-home-bar .grill-home-send {
-  margin-left: auto;
-}
-/* Progress, Questions, Chats: a second row when one row cannot hold them. */
-.grill-home > .grill-home-foot {
-  flex-wrap: wrap;
-}
-.grill-view button.grill-home-nav,
-.grill-view button.grill-home-nav:hover {
-  flex: 1 1 6.5em;
-  padding-left: 0.8em;
-  padding-right: 0.8em;
-  white-space: nowrap;
 }
 
 /* Remove, on a project tested in another agent: faint, and asked once before it goes. */
@@ -4063,110 +3894,17 @@ textarea.grill-mgmt-field {
   gap: 0.3em;
 }
 
-/* ---------------------------------------------------------------- home, upsized */
-/* The home screen fills its pane: thinner margins inside the cabinet (just clear of the
- * corner pins), and bigger tiles, tabs, rows and box, so it reads at a glance. */
-.grill-arcade-screen.grill-home {
-  /* The foot keeps its room: Obsidian's status bar floats over the pane's last 2em. */
-  padding: 0.95em 0.95em 2.8em;
-}
-.grill-home .grill-start-stats {
-  gap: 0.6em;
-  margin: 0.2em 0 0.8em;
-}
-.grill-home .grill-start-stats .grill-stat {
-  gap: 0.45em;
-  padding: var(--grill-space-md) 0.3em 0.75em;
-}
-.grill-home .grill-start-stats .grill-stat-value {
-  font-size: 1.4em;
-  line-height: 1.2;
-}
-.grill-home .grill-start-stats .grill-stat-label {
-  font-size: 0.58em;
-}
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode,
-.grill-view .grill-home-panel > .grill-home-modes button.grill-home-mode:hover {
-  padding: 1.15em 0;
-  font-size: 0.75em;
-}
-.grill-home .grill-home-body {
-  padding: 0.9em 0.75em 0.75em;
-}
-.grill-view .grill-home-panel button.grill-home-suggestion,
-.grill-view .grill-home-panel button.grill-home-suggestion:hover {
-  padding: 0.7em 0.9em;
-  font-size: 1.06em;
-}
-.grill-home .grill-home-suggestion-detail {
-  font-size: 0.86em;
-}
-.grill-home-panel .grill-home-box {
-  padding: 0.9em;
-}
-.grill-view .grill-home-panel .grill-home-input,
-.grill-view .grill-home-panel .grill-home-input:focus,
-.grill-view .grill-home-panel .grill-home-input:hover {
-  font-size: 1.2em;
-}
-.grill-view .grill-home-panel button.grill-home-engine,
-.grill-view .grill-home-panel button.grill-home-engine:hover {
-  min-height: 2.6em;
-  font-size: var(--font-ui-medium);
-}
-.grill-view button.grill-home-nav,
-.grill-view button.grill-home-nav:hover {
-  padding-top: 1.05em;
-  padding-bottom: 1.05em;
-  font-size: 0.7em;
-}
-/* Narrow pane: Send takes a row of its own under the buttons, full width. */
-@container grill-home (max-width: 380px) {
-  .grill-home-panel .grill-home-bar {
-    flex-wrap: wrap;
-  }
-  .grill-home-picks {
-    flex-basis: 100%;
-    flex-wrap: wrap;
-  }
-  .grill-view .grill-home-bar .grill-home-send {
-    flex: 1 0 100%;
-  }
-}
-
-/* The buttons under the box shrink with the pane, text and padding together, so they
- * stay on one line beside Send. When even that is not enough, the model's name is
- * what gives way (cut with an ellipsis); the other buttons keep their words. */
-.grill-view .grill-home-panel button.grill-home-engine,
-.grill-view .grill-home-panel button.grill-home-engine:hover {
-  flex-shrink: 0;
-  min-height: clamp(30px, 8cqi, 40px);
-  padding: 0 clamp(6px, 1.8cqi, 12px);
-  font-size: clamp(11px, 2.9cqi, 15px);
-}
-.grill-view .grill-home-panel button.grill-home-model,
-.grill-view .grill-home-panel button.grill-home-model:hover {
-  flex-shrink: 1;
-  min-width: 3.5em;
-}
-.grill-home-panel .grill-home-picks {
-  gap: clamp(3px, 1.1cqi, 7px);
-}
-.grill-view .grill-home-panel .grill-home-bar .grill-home-send {
-  padding-left: clamp(10px, 3cqi, 22px);
-  padding-right: clamp(10px, 3cqi, 22px);
-  font-size: clamp(9px, 2.2cqi, 12px);
-}
-.grill-home-panel .grill-home-bar {
-  gap: clamp(5px, 1.6cqi, 12px);
-}
-
 /* Once, on the home screen: bring in what was asked in other AI chats. */
 .grill-import-offer {
   display: flex;
   flex-direction: column;
   gap: 0.6em;
   padding: 0.8em 0.9em;
+  border: 1px solid var(--grill-ember-dark);
+  border-radius: var(--grill-radius-m);
+  background: var(--grill-wash);
+}
+:where(.grill-arcade) .grill-import-offer {
   border: 1px dashed var(--grill-gold);
   background: rgba(255, 210, 63, 0.05);
 }
@@ -4261,4 +3999,426 @@ textarea.grill-mgmt-field {
 }
 .grill-compact .grill-card-ratings {
   grid-template-columns: repeat(2, 1fr);
+}
+
+/* ---------- The home screen ----------
+   Top to bottom: Grill's name and its other screens, a short list of things to do, and
+   the message box at the foot. */
+.grill-arcade-screen.grill-home {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 2.6em;
+  container: grill-home / inline-size;
+}
+.grill-flame {
+  display: block;
+  width: auto;
+  height: 1.45em;
+}
+.grill-home-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4em 1em;
+}
+.grill-home-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--grill-ink);
+}
+.grill-home-name {
+  font-size: var(--font-ui-large, 1.15em);
+  font-weight: var(--font-semibold, 600);
+}
+.grill-home-links {
+  display: flex;
+  gap: 0.15em;
+  margin-right: -0.6em;
+}
+.grill-view button.grill-home-nav,
+.grill-view button.grill-home-nav:hover {
+  height: auto;
+  padding: 0.35em 0.6em;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.grill-view button.grill-home-nav:hover {
+  background: var(--grill-hover);
+  color: var(--grill-ink);
+}
+.grill-home-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1em;
+  min-height: 0;
+  margin-top: 1.4em;
+}
+/* A row in a list of things to do: here, on the first run and on the Chats screen. */
+.grill-home-suggestions {
+  display: flex;
+  flex-direction: column;
+}
+.grill-view button.grill-home-suggestion,
+.grill-view button.grill-home-suggestion:hover {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8em;
+  width: 100%;
+  height: auto;
+  padding: 0.75em 0.6em;
+  border: 0;
+  border-bottom: 1px solid var(--grill-ember-dark);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink);
+  font-size: var(--font-ui-medium);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.grill-view button.grill-home-suggestion:last-child {
+  border-bottom: 0;
+}
+.grill-view button.grill-home-suggestion:hover {
+  background: var(--grill-hover);
+}
+.grill-view button.grill-home-suggestion:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.grill-home-suggestion-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.2em;
+  min-width: 0;
+}
+.grill-home-suggestion-label,
+.grill-home-suggestion-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grill-home-suggestion-label {
+  font-weight: var(--font-medium, 500);
+}
+.grill-home-suggestion-detail {
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-small);
+}
+.grill-home-suggestion-count {
+  flex-shrink: 0;
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.grill-home-suggestion-why {
+  flex-shrink: 0;
+}
+/* The message box, at the foot of the pane where a chat's box is. */
+.grill-home-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+  margin-top: auto;
+  padding: 0.75em;
+  border: 1px solid var(--grill-ember);
+  border-radius: var(--grill-radius-m);
+  background: var(--background-modifier-form-field, var(--grill-screen-deep));
+}
+.grill-home-box:focus-within {
+  border-color: var(--grill-accent);
+}
+.grill-view .grill-home-input,
+.grill-view .grill-home-input:focus,
+.grill-view .grill-home-input:hover {
+  width: 100%;
+  min-height: 4.2em;
+  padding: 0.1em 0.2em;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink);
+  font-family: inherit;
+  font-size: var(--font-text-size, 1em);
+  line-height: 1.5;
+  resize: none;
+}
+.grill-view .grill-home-input::placeholder {
+  color: var(--grill-ink-dim);
+}
+.grill-home-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+.grill-home-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  max-width: 100%;
+  padding: 0.1em 0.2em 0.1em 0.65em;
+  border: 1px solid var(--grill-ember-dark);
+  border-radius: var(--grill-radius-s);
+  color: var(--grill-ink);
+  font-size: var(--font-ui-small);
+}
+.grill-home-chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grill-view button.grill-home-chip-off,
+.grill-view button.grill-home-chip-off:hover {
+  flex-shrink: 0;
+  width: 1.9em;
+  height: 1.9em;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink-dim);
+  cursor: pointer;
+}
+.grill-view button.grill-home-chip-off:hover {
+  color: var(--grill-ink-gold);
+}
+.grill-home-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5em 0.8em;
+}
+.grill-home-acts {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5em;
+  margin-left: auto;
+}
+.grill-view .grill-home-acts button {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.5em 1em;
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.grill-view .grill-home-acts button.grill-home-test {
+  border: 1px solid var(--grill-ember);
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink);
+  font-weight: var(--font-medium, 500);
+}
+.grill-view .grill-home-acts button.grill-home-test:hover {
+  background: var(--grill-hover);
+}
+/* What answers, how hard it thinks, saved prompts: under the box here and in a chat. */
+.grill-home-picks {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 0.1em;
+  min-width: 0;
+  margin-left: -0.35em;
+}
+.grill-view button.grill-home-engine,
+.grill-view button.grill-home-engine:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  min-height: 2.2em;
+  padding: 0 0.5em;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--grill-radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.grill-view button.grill-home-engine:hover {
+  background: var(--grill-hover);
+  color: var(--grill-ink);
+}
+.grill-home-engine > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grill-home-engine > .grill-home-engine-dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--grill-gold);
+}
+.grill-view button.grill-home-level,
+.grill-view button.grill-home-level:hover {
+  color: var(--grill-ink-gold);
+}
+.grill-home-model-name {
+  max-width: 13em;
+}
+.grill-home-picks.grill-learn-picks {
+  flex: 0 0 auto;
+  align-items: center;
+}
+.grill-home-label {
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold, 600);
+}
+/* A narrow pane: the buttons take their own line and share it. */
+@container grill-home (max-width: 380px) {
+  .grill-home-acts {
+    flex: 1 0 100%;
+  }
+  .grill-view .grill-home-acts button {
+    flex: 1;
+  }
+}
+
+/* The first run: the same rows, one question over them, and what starting means under. */
+.grill-onboard-flame .grill-flame {
+  height: 3.6em;
+  margin-bottom: 0.9em;
+}
+.grill-onboard-jobs {
+  margin: 1em 0 1.2em;
+}
+.grill-onboard-small {
+  font-size: var(--font-ui-small);
+}
+
+/* The home screen as the cabinet: pixel lettering, square boxes, an ember line round each. */
+:where(.grill-arcade) .grill-home-name {
+  font-family: "Grill Pixel", var(--font-monospace);
+  font-size: 0.95em;
+  font-weight: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-shadow: var(--grill-lit, 0 0 2px var(--grill-gold-white), 0 0 8px var(--grill-flame), 0 0 16px var(--grill-flame-hot));
+}
+:where(.grill-arcade) .grill-home-links {
+  gap: 0.4em;
+  margin-right: 0;
+}
+:where(.grill-arcade) .grill-view button.grill-home-nav,
+:where(.grill-arcade) .grill-view button.grill-home-nav:hover {
+  padding: 0.75em 0.8em;
+  border: 2px solid var(--grill-ember-dark);
+  background: var(--grill-screen-deep);
+  color: var(--grill-ink);
+  font-family: "Grill Pixel", var(--font-monospace);
+  font-size: 0.56em;
+  text-transform: uppercase;
+}
+:where(.grill-arcade) .grill-view button.grill-home-nav:hover {
+  border-color: var(--grill-gold);
+  color: var(--grill-ink-gold);
+}
+:where(.grill-arcade) .grill-home-suggestions {
+  gap: 0.45em;
+}
+:where(.grill-arcade) .grill-view button.grill-home-suggestion,
+:where(.grill-arcade) .grill-view button.grill-home-suggestion:hover,
+:where(.grill-arcade) .grill-view button.grill-home-suggestion:last-child {
+  padding: 0.65em 0.9em;
+  border: 1px solid var(--grill-ember-dark);
+  background: var(--grill-screen-deep);
+}
+:where(.grill-arcade) .grill-view button.grill-home-suggestion:hover {
+  border-color: var(--grill-accent);
+  background: var(--grill-hover);
+}
+:where(.grill-arcade) .grill-home-suggestion-count {
+  color: var(--grill-ink-gold);
+  font-family: "Grill Pixel", var(--font-monospace);
+  font-size: 0.62em;
+}
+:where(.grill-arcade) .grill-home-box {
+  border: 2px solid var(--grill-accent);
+  background: var(--grill-screen-deep);
+}
+:where(.grill-arcade) .grill-home-box:focus-within {
+  border-color: var(--grill-gold);
+}
+:where(.grill-arcade) .grill-view .grill-home-acts button {
+  padding: 0.95em 1.2em;
+  font-family: "Grill Pixel", var(--font-monospace);
+  font-size: 0.62em;
+}
+:where(.grill-arcade) .grill-view .grill-home-acts button.grill-home-test {
+  border: 2px solid var(--grill-flame);
+  font-weight: normal;
+}
+:where(.grill-arcade) .grill-home-engine > .grill-home-engine-dot {
+  border-radius: 0;
+}
+.grill-arcade-mark .grill-flame {
+  height: 1.3em;
+}
+:where(.grill-arcade) .grill-arcade-mark .grill-flame {
+  height: 2em;
+}
+:where(.grill-arcade) .grill-home-label {
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.grill-chat-item {
+  border-bottom: 1px solid var(--grill-ember-dark);
+  padding-bottom: var(--size-4-2);
+}
+.grill-chat-item:last-child {
+  border-bottom: 0;
+}
+.grill-view .grill-chat-item button.grill-home-suggestion {
+  border-bottom: 0;
+}
+:where(.grill-arcade) .grill-chat-item {
+  border-bottom: 0;
+}
+:where(.grill-arcade) .grill-view .grill-chat-item button.grill-home-suggestion {
+  border-bottom: 1px solid var(--grill-ember-dark);
+}
+:where(.grill-arcade) .grill-arcade-screen .grill-onboard-title {
+  color: var(--grill-ink);
+}
+
+/* ---------------------------------------------------------------- arcade in daylight */
+
+/* On a light theme the cabinet's lamps are off: lettering that glows, scanlines and the
+   dark corners of a tube all turn to smudges on a pale ground. */
+:where(.grill-arcade.theme-light) .grill-arcade-screen::before {
+  opacity: 0.35;
+  animation: none;
+}
+:where(.grill-arcade.theme-light) .grill-arcade-screen::after {
+  content: none;
+}
+:where(.grill-arcade.theme-light) .grill-view {
+  --grill-panel: var(--grill-screen-deep);
+  --grill-panel-deep: var(--grill-screen-deep);
+}
+.grill-arcade.theme-light .grill-view *,
+.grill-arcade.theme-light .grill-arcade-screen * {
+  text-shadow: none;
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **A new look that matches Obsidian.** Grill now takes the colours and type of your theme,
+  in light and dark mode. The arcade look is still there: set Look to Arcade in Grill's
+  settings. It has a light version now too.
+- **One box on the home screen.** Write in it, then press Send to ask or change something,
+  or Test me to be tested. Your numbers moved to Progress.
+- **First run starts with what you want to do:** ask about your notes, clean up a note, or
+  be tested on one.
+
 ## 8.11.2
 
 - Code clean-up after Obsidian's plugin review. The messages behind the natural voice are

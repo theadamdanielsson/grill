@@ -4,6 +4,7 @@ import type GrillPlugin from "./main";
 import { App, Platform, PluginSettingTab, Setting, SettingDefinition, SettingDefinitionItem } from "obsidian";
 import { listModels } from "./llm";
 import { cloudEnabled } from "./cloud";
+import { LOOK_NAMES, type Look } from "./look";
 import type { ProviderId } from "./providers";
 import { dataRows, tuningRows } from "./settings/advanced";
 import { opencodeRows, toolRows } from "./settings/agents";
@@ -134,6 +135,24 @@ export class GrillSettingTab extends PluginSettingTab implements SettingsCtx {
 		return [
 			...(cloudSection.length ? [{ tab: "basic" as const, heading: "Grill Cloud", rows: cloudSection }] : []),
 			{ tab: "basic", heading: "Chat", rows: [...engine, ...persona] },
+			{
+				tab: "basic",
+				heading: "Appearance",
+				rows: [
+					{
+						name: "Look",
+						desc: "Match your Obsidian theme, or play it as an arcade cabinet. Both follow light and dark mode.",
+						aliases: ["theme", "arcade", "style", "design", "appearance", "pixel"],
+						build: (setting) =>
+							setting.addDropdown((d) =>
+								d
+									.addOptions(LOOK_NAMES)
+									.setValue(this.plugin.data.settings.look)
+									.onChange((v) => void this.plugin.settings.update({ look: v as Look })),
+							),
+					},
+				],
+			},
 			{
 				tab: "basic",
 				heading: "Learn more",

@@ -67,9 +67,13 @@ export function promptMessage(prompt: string, selected: string): string {
 	return has ? `${text}\n\n${quoteSelection(selected)}` : text;
 }
 
+/** The first run's "Clean up a note", and a prompt of its own after that. */
+export const CLEAN_UP = "Clean up this note: fix the headings, spelling and formatting. Keep my wording, and don't add or remove facts.";
+
 /** Prompts that come with Grill, offered above the saved ones: things worth asking of
  * any note, whatever it is for. */
 export const STARTER_PROMPTS: Array<{ name: string; text: string }> = [
+	{ name: "Clean up", text: CLEAN_UP },
 	{ name: "Summarise", text: "Summarise this note in five bullet points, in plain words." },
 	{ name: "Find the gaps", text: "What is missing, unclear or contradictory in this note?" },
 	{ name: "Pull out tasks", text: "List every task, decision and open question in this note." },

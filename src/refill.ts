@@ -4,6 +4,7 @@
  * so and waits, the way the card in settings does.
  */
 
+import { renderGrillFlame } from "./icon";
 import { App, Modal } from "obsidian";
 import type { CloudAccount } from "./cloudaccount";
 
@@ -151,7 +152,9 @@ export class RefillModal extends Modal {
 		const el = this.contentEl;
 		el.empty();
 		const card = el.createDiv({ cls: "grill-cloud-card grill-arcade-screen grill-refill" });
-		card.createDiv({ cls: "grill-arcade-mark", text: "GRILL CLOUD" });
+		const mark = card.createDiv({ cls: "grill-arcade-mark" });
+		renderGrillFlame(mark);
+		mark.createSpan({ text: "Grill Cloud" });
 
 		if (this.plugin.account.cloudWaitingFrom !== null) {
 			this.face = "wait";

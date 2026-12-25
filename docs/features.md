@@ -175,4 +175,4 @@ The Progress screen draws every note Grill studies as a map. It starts grey. As 
 
 ## Look and feel
 
-Grill borrows your theme's colours and spacing so it doesn't clash. There's nothing to configure: the layout tightens itself when the pane is narrow, and a note's name is hidden during a question only when its own words would give that question's answer away, rather than always or never. If you want to fiddle further it exposes a few CSS variables and works with the Style Settings plugin.
+Grill takes the colours, type and spacing of your Obsidian theme, in light and dark. If you prefer the arcade cabinet from the banner, set **Look** to Arcade under Settings, Basic, Appearance. It has a light and a dark version too, and follows Obsidian's. The layout tightens itself when the pane is narrow, and a note's name is hidden during a question only when its own words would give that question's answer away, rather than always or never. If you want to fiddle further it exposes a few CSS variables and works with the Style Settings plugin.

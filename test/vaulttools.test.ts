@@ -333,7 +333,7 @@ test("a note with Windows line endings is edited across lines, and odd paths are
 
 function studySettings(): SettingsPort & { now: StudySettings } {
 	const port = {
-		now: { questionsPerSession: 5, studyIntensity: "steady", questionFormats: "mixed", easyDays: [], includedFolders: [], testHints: false, sounds: true } as StudySettings,
+		now: { questionsPerSession: 5, studyIntensity: "steady", questionFormats: "mixed", easyDays: [], includedFolders: [], testHints: false, sounds: true, look: "obsidian" } as StudySettings,
 		get: () => ({ ...port.now }),
 		folders: () => ["Macro", "Macro/Chapter 1", "Stats"],
 		set: async (c: Partial<StudySettings>) => void Object.assign(port.now, c),
@@ -358,6 +358,15 @@ test("Chat reads Grill's guide and settings, and a settings change shows each on
 	assert.deepEqual(v.settings.now.easyDays, [0, 6]);
 	assert.deepEqual(v.settings.now.includedFolders, ["Macro"]);
 	assert.equal(v.settings.now.studyIntensity, "intense");
+});
+
+test("the look can be changed from Chat, to one of the looks there are", async () => {
+	const v = Object.assign(notes(), { settings: studySettings() });
+	const change = (value: string) => runToolChat({ ...scripted([{ text: "", calls: [call("change_grill_settings", { changes: [{ setting: "look", value }] })] }, { text: "Done." }]), port: v, level: "safe", onEvent: () => undefined, ask: async () => "once" as PermissionAnswer });
+	await change("neon");
+	assert.equal(v.settings.now.look, "obsidian");
+	await change("arcade");
+	assert.equal(v.settings.now.look, "arcade");
 });
 
 test("a settings change that can't be made is refused without asking, and changes nothing", async () => {
