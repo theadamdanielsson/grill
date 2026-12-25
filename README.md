@@ -4,7 +4,7 @@ Grill is an AI agent for your Obsidian vault. It reads, searches and edits your 
 
 I take a lot of notes to learn new material, and I needed a way to learn them more deeply. So Grill also tests you on your own notes, grades what you write with partial credit and schedules each concept with spaced repetition. Each answer key is checked against its note before you see the question, and a diagram drawn from memory in Excalidraw is marked as well.
 
-![A partially correct answer, graded with specific feedback and the expected answer](docs/screenshot-feedback.png)
+![Grill's home screen beside an open note: the note's linked notes around the flame, things to do next, and the box to ask or say what to change](docs/grill-9-home.png)
 
 [Watch the 1-minute tour, with sound](https://grill.onbridger.com/v/tour.mp4)
 
@@ -60,10 +60,9 @@ The home screen suggests where to go from your record: the questions you last mi
 
 How each of these works is described in **[docs/features.md](docs/features.md)**.
 
-![Chat reading across the vault: six notes read, with links back to the ones the answer draws on](docs/screenshot-chat-vault.png)
+![Chat answering a question from several notes, with links to the notes it used](docs/grill-9-chat.png)
 
-
-![An IS-LM diagram drawn from memory in Excalidraw and marked partially correct: the axes, the curves and the equilibrium are right, and the monetary expansion is missing](docs/screenshot-draw.png)
+![A partially correct answer, with what was missing and the expected answer](docs/grill-9-graded.png)
 
 <a name="grill-cloud"></a>
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/cloud-dark.svg"><img src="docs/icons/cloud.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> Grill Cloud

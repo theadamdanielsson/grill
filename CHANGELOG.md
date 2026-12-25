@@ -1,5 +1,10 @@
 # Changelog
 
+## 9.0.1
+
+- **No more dark box on the home screen.** With Grill in the sidebar, the open note's name
+  under the flame sat on a patch of a different grey. It now matches the pane.
+
 ## 9.0.0
 
 - **A new look that matches Obsidian.** Grill now takes the colours and type of your theme,

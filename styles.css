@@ -4064,10 +4064,22 @@ textarea.grill-mgmt-field {
 /* The flame, and the open note's neighbours round it. It takes the room that is left, and
    steps aside when there is little: a short pane keeps the rows and the box. */
 .grill-home-around {
+  /* What the pane stands on: Obsidian paints a note tab, a sidebar and a phone's drawer
+     in three different colours, and the flame and the words cover the threads with it. */
+  --grill-ground: var(--background-primary);
   flex: 1 1 0;
   min-height: 0;
   max-height: 30em;
   container: grill-around / size;
+}
+.mod-sidedock .grill-home-around {
+  --grill-ground: var(--background-secondary);
+}
+.workspace-drawer .grill-home-around {
+  --grill-ground: var(--mobile-sidebar-background, var(--background-secondary));
+}
+.grill-arcade .grill-home-around {
+  --grill-ground: var(--grill-screen);
 }
 .grill-home-around-in {
   position: relative;
@@ -4092,11 +4104,8 @@ textarea.grill-mgmt-field {
   top: 46%;
   left: 50%;
   padding: 0.6em 0.9em;
-  background: radial-gradient(closest-side, var(--background-secondary) 55%, transparent);
+  background: radial-gradient(closest-side, var(--grill-ground) 55%, transparent);
   transform: translate(-50%, -50%);
-}
-.grill-arcade .grill-home-fire {
-  background: radial-gradient(closest-side, var(--grill-screen) 55%, transparent);
 }
 .grill-home-fire .grill-flame {
   height: clamp(56px, 26cqh, 98px);
@@ -4151,11 +4160,7 @@ textarea.grill-mgmt-field {
 /* The threads to the lower notes pass behind the words, not through them. */
 .grill-home-around-title,
 .grill-home-around-line {
-  background: var(--background-primary);
-}
-.grill-arcade .grill-home-around-title,
-.grill-arcade .grill-home-around-line {
-  background: var(--grill-screen);
+  background: var(--grill-ground);
 }
 .grill-home-around-line {
   color: var(--grill-ink-dim);
