@@ -524,6 +524,8 @@ test("a request said the way people say it still finds the notes", () => {
 test("words that only say what to do name nothing", () => {
 	assert.deepEqual(askedWords("give me a fresh test"), []);
 	assert.deepEqual(askedWords("Quiz me, please!"), []);
+	assert.deepEqual(askedWords("tell me about money"), ["money"]);
+	assert.deepEqual(askedWords("explain bonds"), ["bonds"]);
 	assert.deepEqual(askedWords("test me on my lecture 3 notes"), ["lecture", "3"]);
 });
 

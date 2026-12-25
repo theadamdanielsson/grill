@@ -64,7 +64,8 @@ import { SessionEntry } from "./store";
 import { renderThreadHistory } from "./thread";
 import { isStudyNote, listSome, missesLine, mostLinked, noteLine, shortDate, startingNote } from "./suggest";
 import { SAMPLE_NAME, SAMPLE_TEXT } from "./sample";
-import { drawPicks, drawRow, renderHome, renderCreditsRing, type HomeSuggestion } from "./home";
+import { drawPicks, drawRow, renderHome, renderCreditsRing, type HomeAround, type HomeSuggestion, type Waiting } from "./home";
+import { readAll } from "./readnotes";
 import { aboutTheVault, compactAt, learnContext, learnRecord, namesANote, parseLearnNote, parseLearnThread, parseSessionNote, namesInFull, rankNotes, sessionTitle, vaultMap, vaultNotes, vaultStructure, type PastAnswer, type VaultNote } from "./learn";
 import { safeDiagram, safeMarkdown } from "./safemd";
 import { streamDrawer, type StreamDrawer } from "./streamdraw";
@@ -240,6 +241,19 @@ const TEST_NOTE_CONCEPTS = 3;
  * so a short note of plain paragraphs, which yields few concepts by heading and term,
  * still makes a test. */
 const TEST_NOTE_WORDS = 50;
+/** How long a question waits for the vault to be read before it is asked anyway. */
+const RANKING_WAIT_MS = 3000;
+/** How long a chat waits, before it opens, for what goes with its note: the notes it links
+ * to, and the past answers on it. What hasn't come by then is left out. */
+const BESIDE_WAIT_MS = 1500;
+
+/** Counts the notes read, under the message, once it has taken long enough to notice. */
+function readingLine(waiting: Waiting): (done: number, total: number) => void {
+	const from = Date.now();
+	return (done, total) => {
+		if (Date.now() - from > 400) waiting(`Reading your notes: ${done} of ${total}`);
+	};
+}
 /** Debounce for the mid-session checkpoint save after a grade. */
 /** Learn: how many of the latest session notes are read for past answers on a note, and
  * how many of those answers are sent. */
@@ -742,7 +756,22 @@ export class SessionView extends ItemView {
 	 * only if still idle on the start screen, so this never interrupts an active question,
 	 * loading screen, or summary. */
 	refreshIfOnStartScreen(): void {
-		if (this.screen === "start") this.renderStart();
+		// Nor while a message typed there is on its way: the box and the wait would go.
+		if (this.screen === "start" && !this.homeBusy) this.renderStart();
+	}
+	private homeBusy = false;
+
+	/** Runs what was pressed on the home screen, and says so if it fails. */
+	private async fromHome(run: () => Promise<void>): Promise<void> {
+		this.homeBusy = true;
+		try {
+			await run();
+		} catch (e) {
+			console.error("Grill: that could not be started", e);
+			this.tellError(e);
+		} finally {
+			this.homeBusy = false;
+		}
 	}
 
 	/** Called after maybeSynthesizeArc finishes in the background post-launch, so a
@@ -1606,6 +1635,7 @@ export class SessionView extends ItemView {
 		}
 
 		renderHome(screen, {
+			around: this.homeAround(eligible, openNote, howItHasGone),
 			suggestions: rows.slice(0, 3),
 			// The last conversation or session, titled by what it was about.
 			last:
@@ -1631,15 +1661,15 @@ export class SessionView extends ItemView {
 			attach: (input) => attachImagePaste(this.app, input, () => this.app.workspace.getActiveFile()?.path ?? ""),
 			level: this.agentProgram() || this.modelHasTools() ? this.levelForHome() : null,
 			placeholder: "Ask, or say what to change in your notes",
-			send: (text, withOpenNote) => {
+			send: (text, withOpenNote, waiting) => {
 				if (!text) {
 					new Notice("Grill: type what you want to ask.", 5000);
 					return;
 				}
 				// With its chip taken off, the open note is not what this is about.
-				void this.askVault(text, eligible, withOpenNote ? openNote : null);
+				return this.fromHome(() => this.askVault(text, eligible, withOpenNote ? openNote : null, waiting));
 			},
-			test: (text, withOpenNote, at) => {
+			test: (text, withOpenNote, at, waiting) => {
 				// The chip is what the test is on; taken off, Grill picks.
 				const chip = withOpenNote && openNote ? openNote : null;
 				if (!text) {
@@ -1664,8 +1694,9 @@ export class SessionView extends ItemView {
 				}
 				// No name like it: the notes that talk about it, said before the test starts.
 				// What was typed is never dropped for a test on something else.
-				void (async () => {
-					const read = await Promise.all(eligible.map(async (file) => ({ file, text: await this.app.vault.cachedRead(file).catch(() => "") })));
+				return this.fromHome(async () => {
+					const texts = await readAll(eligible, (f) => this.app.vault.cachedRead(f), readingLine(waiting));
+					const read = eligible.map((file, i) => ({ file, text: texts[i] ?? "" }));
 					if (this.screen !== "start") return;
 					const about = matchContent(text, read);
 					if (!about.length) {
@@ -1674,7 +1705,7 @@ export class SessionView extends ItemView {
 					}
 					new Notice(`Grill: no note is called that. Testing you on ${listSome(about.map((f) => f.basename))}, where it comes up.`, 8000);
 					begin(about, false);
-				})();
+				});
 			},
 			showProgress: () => this.showDashboard(),
 			showQuestions: () => void this.questionsScreen.open(),
@@ -1682,6 +1713,18 @@ export class SessionView extends ItemView {
 		});
 		this.importOffer(screen);
 		this.creditsRing(screen);
+	}
+
+	/** The open note and the notes linked to it either way, those linked most first. With
+	 * none open, the notes the rest lean on. */
+	private homeAround(eligible: TFile[], openNote: TFile | null, howItHasGone: (note: string) => string): HomeAround | null {
+		const links = this.app.metadataCache.resolvedLinks;
+		const show = (files: TFile[]): HomeAround["notes"] => files.slice(0, 6).map((f) => ({ name: f.basename, about: howItHasGone(f.basename) }));
+		if (!openNote) return eligible.length ? { title: "Your notes", line: `${eligible.length} to work with`, notes: show(mostLinked(eligible, links)) } : null;
+		const out = links[openNote.path] ?? {};
+		const near = eligible.filter((f) => f !== openNote && (f.path in out || !!links[f.path]?.[openNote.path]));
+		const linked = near.length ? `Linked with ${near.length} ${near.length === 1 ? "note" : "notes"}` : "";
+		return { title: openNote.basename, line: linked || howItHasGone(openNote.basename), notes: show(mostLinked(near, links)) };
 	}
 
 	/** What there is to test, as a list at the button. */
@@ -2123,12 +2166,16 @@ export class SessionView extends ItemView {
 		const eligible = new Map(this.allEligible().map((f) => [f.path, f] as const));
 		const links = Object.keys(this.app.metadataCache.resolvedLinks[note.path] ?? {}).flatMap((path) => eligible.get(path) ?? []);
 		const read = async (f: TFile): Promise<{ name: string; text: string }> => ({ name: f.basename, text: await this.app.vault.cachedRead(f) });
+		const readBeside = async (files: TFile[]): Promise<Array<{ name: string; text: string }>> => {
+			const texts = await readAll(files, (f) => this.app.vault.cachedRead(f), undefined, BESIDE_WAIT_MS);
+			return files.flatMap((f, i) => (texts[i] === null ? [] : [{ name: f.basename, text: texts[i] }]));
+		};
 		// Asked of the whole vault: the notes that matched come first and get more room
 		// each than a linked note does, then whatever the main note links to.
 		const others = [...also, ...links.filter((f) => !also.includes(f))].filter((f) => f !== note);
 		return also.length
-			? learnContext(await read(note), await Promise.all(others.slice(0, 6).map(read)), { note: 9000, linked: 3500, maxLinked: 6 })
-			: learnContext(await read(note), await Promise.all(links.slice(0, 8).map(read)));
+			? learnContext(await read(note), await readBeside(others.slice(0, 6)), { note: 9000, linked: 3500, maxLinked: 6 })
+			: learnContext(await read(note), await readBeside(links.slice(0, 8)));
 	}
 
 	/** Leave a conversation that is under way without ending it by hand: whatever is
@@ -2176,36 +2223,35 @@ export class SessionView extends ItemView {
 		}
 		// About the notes as a whole (or a note since removed): the map of the vault, with
 		// the tools to read what it needs.
-		const mapped = note ? [] : await this.vaultMapNotes(eligible);
+		const mapped = note ? [] : await this.vaultMapNotes(eligible, undefined, RANKING_WAIT_MS);
 		const vault = note ? undefined : { text: this.modelHasTools() ? this.wholeVaultStructure(mapped) : vaultMap(mapped), reading: "", whole: true };
 		await this.startLearn(anchor, undefined, [], vault, { file, turns });
 	}
 
 	/** The notes as the vault maps list them, with what Obsidian's index knows of each. */
-	private async vaultMapNotes(eligible: TFile[]): Promise<VaultNote[]> {
+	private async vaultMapNotes(eligible: TFile[], onProgress?: (done: number, total: number) => void, within = Infinity): Promise<VaultNote[]> {
 		const cache = this.app.metadataCache;
 		const linksIn = new Map<string, number>();
 		for (const targets of Object.values(cache.resolvedLinks)) {
 			for (const path of Object.keys(targets)) linksIn.set(path, (linksIn.get(path) ?? 0) + 1);
 		}
-		return Promise.all(
-			eligible.map(async (f) => {
-				const meta = cache.getFileCache(f);
-				const out = Object.keys(cache.resolvedLinks[f.path] ?? {})
-					.filter((p) => p.endsWith(".md"))
-					.map((p) => p.split("/").pop()!.replace(/\.md$/, ""));
-				return {
-					name: f.basename,
-					text: await this.app.vault.cachedRead(f),
-					folder: f.parent?.path === "/" ? "" : (f.parent?.path ?? ""),
-					linksIn: linksIn.get(f.path) ?? 0,
-					status: STATUS_WORDS[statusOf(this.plugin.mastery[f.basename])],
-					headings: (meta?.headings ?? []).filter((h) => h.level <= 2).slice(0, 6).map((h) => h.heading),
-					out: out.slice(0, 10),
-					tags: meta ? [...new Set(getAllTags(meta) ?? [])].slice(0, 6) : [],
-				};
-			}),
-		);
+		const texts = await readAll(eligible, (f) => this.app.vault.cachedRead(f), onProgress, within);
+		return eligible.map((f, i) => {
+			const meta = cache.getFileCache(f);
+			const out = Object.keys(cache.resolvedLinks[f.path] ?? {})
+				.filter((p) => p.endsWith(".md"))
+				.map((p) => p.split("/").pop()!.replace(/\.md$/, ""));
+			return {
+				name: f.basename,
+				text: texts[i] ?? "",
+				folder: f.parent?.path === "/" ? "" : (f.parent?.path ?? ""),
+				linksIn: linksIn.get(f.path) ?? 0,
+				status: STATUS_WORDS[statusOf(this.plugin.mastery[f.basename])],
+				headings: (meta?.headings ?? []).filter((h) => h.level <= 2).slice(0, 6).map((h) => h.heading),
+				out: out.slice(0, 10),
+				tags: meta ? [...new Set(getAllTags(meta) ?? [])].slice(0, 6) : [],
+			};
+		});
 	}
 
 	/** A note as Obsidian indexes it, for `note_outline`. */
@@ -2287,25 +2333,26 @@ export class SessionView extends ItemView {
 			.filter((f) => f.path.startsWith(dir))
 			.sort((a, b) => b.stat.ctime - a.stat.ctime)
 			.slice(0, LEARN_SESSIONS_READ);
-		const answers: PastAnswer[] = [];
-		// What was asked before, with when, so the two sources can be put in one order.
-		const asked: Array<{ at: number; text: string }> = [];
-		for (const f of sessions) {
-			if (answers.length >= LEARN_ANSWERS_SENT) break;
-			const when: unknown = this.app.metadataCache.getFileCache(f)?.frontmatter?.date;
-			for (const a of parseSessionNote(await this.app.vault.cachedRead(f))) {
-				if (a.note !== noteName) continue;
-				if (answers.length < LEARN_ANSWERS_SENT) answers.push({ ...a, when: typeof when === "string" ? when : undefined });
-				for (const q of a.asked ?? []) asked.push({ at: f.stat.ctime, text: q });
-			}
-		}
 		const learnDir = `${this.plugin.store.learnDir()}/`;
 		const learned = this.app.vault
 			.getMarkdownFiles()
 			.filter((f) => f.path.startsWith(learnDir) && this.app.metadataCache.getFileCache(f)?.frontmatter?.note === noteName)
 			.sort((a, b) => b.stat.ctime - a.stat.ctime)
 			.slice(0, 10);
-		for (const f of learned) for (const q of parseLearnNote(await this.app.vault.cachedRead(f))) asked.push({ at: f.stat.ctime, text: q });
+		const texts = await readAll([...learned, ...sessions], (f) => this.app.vault.cachedRead(f), undefined, BESIDE_WAIT_MS);
+		const answers: PastAnswer[] = [];
+		// What was asked before, with when, so the two sources can be put in one order.
+		const asked: Array<{ at: number; text: string }> = [];
+		for (const [i, f] of sessions.entries()) {
+			if (answers.length >= LEARN_ANSWERS_SENT) break;
+			const when: unknown = this.app.metadataCache.getFileCache(f)?.frontmatter?.date;
+			for (const a of parseSessionNote(texts[learned.length + i] ?? "")) {
+				if (a.note !== noteName) continue;
+				if (answers.length < LEARN_ANSWERS_SENT) answers.push({ ...a, when: typeof when === "string" ? when : undefined });
+				for (const q of a.asked ?? []) asked.push({ at: f.stat.ctime, text: q });
+			}
+		}
+		for (const [i, f] of learned.entries()) for (const q of parseLearnNote(texts[i] ?? "")) asked.push({ at: f.stat.ctime, text: q });
 		asked.sort((a, b) => b.at - a.at);
 		return learnRecord({ concepts, misconceptions, answers, asked: asked.slice(0, LEARN_ASKED_SENT).map((q) => q.text) });
 	}
@@ -2314,14 +2361,21 @@ export class SessionView extends ItemView {
 	 * most about are found by their words (see `rankNotes`), the best one leads and the
 	 * next few go with it. A question that matches nothing ("explain this") is taken to
 	 * be about the open note. */
-	private async askVault(text: string, eligible: TFile[], openNote: TFile | null): Promise<void> {
+	private async askVault(text: string, eligible: TFile[], openNote: TFile | null, waiting: Waiting): Promise<void> {
 		const cfg = this.plugin.llmConfig();
 		if (!this.agentProgram() && !cfg) {
 			if (this.plugin.askToUseModel()) return;
 			new Notice("Grill: Chat needs a model. Start Grill Cloud or add a key in settings.", 8000);
 			return;
 		}
-		const notes = await this.vaultMapNotes(eligible);
+		// Only a question about the notes as a whole needs every one of them read. For the
+		// rest, notes that are slow to come (iCloud took them off the disk) are ranked by
+		// their names, and the chat starts.
+		const readsAll = aboutTheVault(text) && !this.agentProgram() && !this.modelHasTools();
+		const notes = await this.vaultMapNotes(eligible, readingLine(waiting), readsAll ? Infinity : RANKING_WAIT_MS);
+		// They went to another screen meanwhile.
+		if (this.screen !== "start") return;
+		waiting("Opening the chat");
 		const byName = new Map(eligible.map((f) => [f.basename, f] as const));
 		const found = rankNotes(text, notes, 5, openNote?.basename ?? "").flatMap((n) => byName.get(n.name) ?? []);
 		const map = this.noteChatMap(notes);

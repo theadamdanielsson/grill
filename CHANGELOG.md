@@ -7,6 +7,13 @@
   settings. It has a light version now too.
 - **One box on the home screen.** Write in it, then press Send to ask or change something,
   or Test me to be tested. Your numbers moved to Progress.
+- **Your open note, and what it links to,** sit around the flame on the home screen. Press
+  a note to add it to your message.
+- **Send no longer waits for your whole vault.** With notes in iCloud or OneDrive that had
+  been taken off the disk, Send could sit for a long time with nothing to show for it, and
+  each extra press started another chat. It now shows what it is doing, starts without
+  waiting for all of them, and takes one press as one message.
+- **Test me understands "tell me about money".** It used to look for the word "tell" too.
 - **First run starts with what you want to do:** ask about your notes, clean up a note, or
   be tested on one.
 

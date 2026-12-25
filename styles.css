@@ -4061,6 +4061,202 @@ textarea.grill-mgmt-field {
   margin-top: 1.4em;
 }
 /* A row in a list of things to do: here, on the first run and on the Chats screen. */
+/* The flame, and the open note's neighbours round it. It takes the room that is left, and
+   steps aside when there is little: a short pane keeps the rows and the box. */
+.grill-home-around {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: 30em;
+  container: grill-around / size;
+}
+.grill-home-around-in {
+  position: relative;
+  height: 100%;
+  max-width: 46em;
+  margin: 0 auto;
+}
+.grill-home-threads {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.grill-home-threads line {
+  stroke: var(--grill-ember);
+  stroke-width: 1px;
+  stroke-dasharray: 2 5;
+  vector-effect: non-scaling-stroke;
+}
+.grill-home-fire {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  padding: 0.6em 0.9em;
+  background: radial-gradient(closest-side, var(--background-secondary) 55%, transparent);
+  transform: translate(-50%, -50%);
+}
+.grill-arcade .grill-home-fire {
+  background: radial-gradient(closest-side, var(--grill-screen) 55%, transparent);
+}
+.grill-home-fire .grill-flame {
+  height: clamp(56px, 26cqh, 98px);
+}
+/* The flame moves the way pixels do: whole cells going out and coming back. */
+.grill-home-fire .grill-flame rect:nth-child(5n) {
+  animation: grill-home-flicker 1.9s steps(2, jump-none) infinite;
+}
+.grill-home-fire .grill-flame rect:nth-child(7n + 2) {
+  animation: grill-home-flicker 2.7s steps(2, jump-none) -1.1s infinite;
+}
+@keyframes grill-home-flicker {
+  0%, 72%, 100% { opacity: 1; }
+  78%, 92% { opacity: 0.84; }
+}
+.grill-home-sparks span {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  background: var(--grill-flame);
+  opacity: 0;
+  animation: grill-home-spark 4.8s linear infinite;
+}
+.grill-home-sparks span:nth-child(2) { left: 38%; animation-delay: -1.3s; }
+.grill-home-sparks span:nth-child(3) { left: 60%; animation-delay: -2.6s; }
+.grill-home-sparks span:nth-child(4) { left: 46%; animation-delay: -3.7s; }
+@keyframes grill-home-spark {
+  0% { opacity: 0; transform: translateY(0); }
+  8% { opacity: 1; }
+  34%, 100% { opacity: 0; transform: translate(5px, -46px); }
+}
+/* Fed while a message is on its way. */
+.is-waiting .grill-home-fire .grill-flame rect { animation-duration: 0.7s; }
+.is-waiting .grill-home-sparks span { animation-duration: 1.6s; }
+.grill-home-around-words {
+  position: absolute;
+  top: calc(46% + clamp(28px, 13cqh, 49px) + 0.7em);
+  left: 50%;
+  max-width: 42%;
+  text-align: center;
+  transform: translateX(-50%);
+}
+.grill-home-around-title {
+  overflow: hidden;
+  color: var(--grill-ink);
+  font-weight: var(--font-semibold, 600);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The threads to the lower notes pass behind the words, not through them. */
+.grill-home-around-title,
+.grill-home-around-line {
+  background: var(--background-primary);
+}
+.grill-arcade .grill-home-around-title,
+.grill-arcade .grill-home-around-line {
+  background: var(--grill-screen);
+}
+.grill-home-around-line {
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-smaller);
+}
+.grill-view button.grill-home-near,
+.grill-view button.grill-home-near:hover {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  height: auto;
+  padding: 0.3em 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+.grill-view button.grill-home-near.is-left {
+  flex-direction: row-reverse;
+}
+.grill-home-near::before {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  background: var(--grill-flame);
+}
+.grill-home-near > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grill-view button.grill-home-near:hover {
+  color: var(--grill-ink);
+}
+.grill-home-near:hover::before {
+  background: var(--grill-gold);
+}
+.grill-home-waiting {
+  color: var(--grill-ink-dim);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+.grill-home-waiting:empty {
+  display: none;
+}
+/* A narrow pane: a name takes two lines before it is cut. */
+@container grill-around (max-width: 420px) {
+  .grill-home-fire .grill-flame {
+    height: 70px;
+  }
+  .grill-home-around-words {
+    top: calc(46% + 35px + 0.5em);
+  }
+  .grill-home-near > span,
+  .grill-home-around-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.25;
+    white-space: normal;
+  }
+  .grill-home-near.is-left > span {
+    text-align: right;
+  }
+  .grill-home-near.is-right > span {
+    text-align: left;
+  }
+}
+/* A short pane: the flame and the note's name. Shorter still, neither. */
+@container grill-around (max-height: 210px) {
+  .grill-home-threads,
+  .grill-view button.grill-home-near {
+    display: none;
+  }
+  .grill-home-fire {
+    top: 38%;
+  }
+  .grill-home-fire .grill-flame {
+    height: 52px;
+  }
+  .grill-home-around-words {
+    top: calc(38% + 26px + 0.5em);
+    max-width: 90%;
+  }
+}
+@container grill-around (max-height: 115px) {
+  .grill-home-around-in {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grill-home-fire .grill-flame rect,
+  .grill-home-sparks span {
+    animation: none;
+  }
+}
 .grill-home-suggestions {
   display: flex;
   flex-direction: column;

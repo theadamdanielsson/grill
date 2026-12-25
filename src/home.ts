@@ -25,6 +25,17 @@ export interface HomeRecent {
 	open(): void;
 }
 
+/** What the middle of the screen shows: a note, and the notes around it. */
+export interface HomeAround {
+	/** The note at the fire, or null when none is open and these are the vault's main notes. */
+	title: string;
+	line: string;
+	notes: Array<{ name: string; about?: string }>;
+}
+
+/** Says how the wait is going, under the message. */
+export type Waiting = (text: string) => void;
+
 export interface HomeCredits {
 	/** Share of the last top-up still left, 0 to 1. */
 	left: number;
@@ -34,6 +45,7 @@ export interface HomeCredits {
 
 export interface HomeData {
 	suggestions: HomeSuggestion[];
+	around?: HomeAround | null;
 	/** The conversation or session last had, to pick up from. */
 	last: HomeRecent | null;
 	/** The note open beside the pane, when it can be read. It rides along with what is
@@ -56,11 +68,12 @@ export interface HomeData {
 	attach?(input: HTMLTextAreaElement): void;
 	placeholder: string;
 	/** Ask or say what to do: nothing is graded. What was typed, trimmed (empty when
-	 * pressed on an empty box), and whether the open note's chip was still on. */
-	send(text: string, withOpenNote: boolean): void;
+	 * pressed on an empty box), and whether the open note's chip was still on. The
+	 * buttons wait for what it returns, so one press is one message. */
+	send(text: string, withOpenNote: boolean, waiting: Waiting): void | Promise<void>;
 	/** Be asked instead, and have it count. The same two, and the button, for a list of
 	 * what there is to test when nothing was typed. */
-	test(text: string, withOpenNote: boolean, at: HTMLElement): void;
+	test(text: string, withOpenNote: boolean, at: HTMLElement, waiting: Waiting): void | Promise<void>;
 	showProgress: () => void;
 	showQuestions: () => void;
 	showChats: () => void;
@@ -85,13 +98,49 @@ export function renderCreditsRing(parent: HTMLElement, c: HomeCredits): void {
 	left.setAttribute("transform", "rotate(-90 12 12)");
 }
 
-/** The screen, top to bottom: Grill's name and the way to its other screens, what the
- * record suggests, and the box at the foot, where a chat's box is. One box does both
+/** Where up to six notes sit round the flame, in percent: half to each side, the middle
+ * ones furthest out. Uneven on purpose. */
+const SPOTS: Array<[number, number]> = [[36, 17], [65, 12], [27, 47], [73, 43], [33, 89], [67, 85]];
+
+/** The flame, the open note under it, and the notes linked to it around it. Pressing one
+ * puts it in the message. */
+function renderAround(body: HTMLElement, around: HomeAround | null | undefined, input: () => HTMLTextAreaElement): void {
+	const map = body.createDiv({ cls: "grill-home-around" }).createDiv({ cls: "grill-home-around-in" });
+	const notes = around?.notes.slice(0, SPOTS.length) ?? [];
+	const lines = map.createSvg("svg", { cls: "grill-home-threads", attr: { viewBox: "0 0 100 100", preserveAspectRatio: "none", "aria-hidden": "true" } });
+	notes.forEach((n, i) => {
+		const [x, y] = SPOTS[i];
+		lines.createSvg("line", { attr: { x1: "50", y1: "46", x2: String(x), y2: String(y) } });
+		const left = x < 50;
+		const b = map.createEl("button", { cls: `grill-home-near ${left ? "is-left" : "is-right"}`, attr: { type: "button", "aria-label": `Add ${n.name} to the message${n.about ? `. ${n.about}` : ""}` } });
+		b.createSpan({ text: n.name });
+		b.style.top = `${y}%`;
+		b.style[left ? "right" : "left"] = `${left ? 100 - x : x}%`;
+		b.style.maxWidth = `${left ? x : 100 - x}%`;
+		b.onclick = () => {
+			const box = input();
+			const link = `[[${n.name}]]`;
+			if (!box.value.includes(link)) box.value = `${box.value}${box.value && !/\s$/.test(box.value) ? " " : ""}${link} `;
+			box.focus();
+			box.setSelectionRange(box.value.length, box.value.length);
+		};
+	});
+	const fire = map.createDiv({ cls: "grill-home-fire" });
+	const sparks = fire.createDiv({ cls: "grill-home-sparks", attr: { "aria-hidden": "true" } });
+	for (let i = 0; i < 4; i++) sparks.createSpan();
+	renderGrillFlame(fire);
+	if (!around) return;
+	const words = map.createDiv({ cls: "grill-home-around-words" });
+	words.createDiv({ cls: "grill-home-around-title", text: around.title });
+	if (around.line) words.createDiv({ cls: "grill-home-around-line", text: around.line });
+}
+
+/** The screen, top to bottom: Grill's name and the way to its other screens, the flame
+ * with the open note's neighbours around it, what the record suggests, and the box at the foot, where a chat's box is. One box does both
  * things Grill does: Send asks it something, Test me has it ask you. */
 export function renderHome(screen: HTMLElement, d: HomeData): void {
 	const head = screen.createDiv({ cls: "grill-home-head" });
 	const brand = head.createDiv({ cls: "grill-home-brand" });
-	renderGrillFlame(brand);
 	brand.createSpan({ cls: "grill-home-name", text: "Grill" });
 	const nav = head.createDiv({ cls: "grill-home-links" });
 	for (const [text, run] of [["Chats", d.showChats], ["Progress", d.showProgress], ["Questions", d.showQuestions]] as const) {
@@ -99,6 +148,7 @@ export function renderHome(screen: HTMLElement, d: HomeData): void {
 	}
 
 	const body = screen.createDiv({ cls: "grill-home-body" });
+	renderAround(body, d.around, () => input);
 	const list = body.createDiv({ cls: "grill-home-suggestions" });
 	for (const s of d.suggestions) {
 		const row = drawRow(list, s);
@@ -132,18 +182,25 @@ export function renderHome(screen: HTMLElement, d: HomeData): void {
 	const acts = bar.createDiv({ cls: "grill-home-acts" });
 	const test = acts.createEl("button", { text: "Test me", cls: "grill-home-test", attr: { type: "button" } });
 	const send = acts.createEl("button", { text: "Send", cls: "mod-cta grill-primary-cta grill-home-send", attr: { type: "button" } });
-	const once = (run: () => void): void => {
+	const status = box.createDiv({ cls: "grill-home-waiting", attr: { role: "status" } });
+	const say = (text: string): void => status.setText(text);
+	const once = (run: () => void | Promise<void>): void => {
 		if (send.disabled) return;
 		send.disabled = test.disabled = true;
-		run();
-		// A message that matched nothing leaves the screen up: let them try again.
-		window.setTimeout(() => {
-			if (send.isConnected) send.disabled = test.disabled = false;
-		}, 600);
+		screen.addClass("is-waiting");
+		const again = (): void => {
+			// A message that matched nothing leaves the screen up: let them try again.
+			send.disabled = test.disabled = false;
+			screen.removeClass("is-waiting");
+			say("");
+		};
+		const started = Date.now();
+		// Held a moment even when it is over at once, so a double press is one press.
+		void Promise.resolve(run()).finally(() => window.setTimeout(again, Math.max(0, 600 - (Date.now() - started))));
 	};
-	const go = (): void => once(() => d.send(input.value.trim(), withOpenNote));
+	const go = (): void => once(() => d.send(input.value.trim(), withOpenNote, say));
 	send.onclick = go;
-	test.onclick = () => once(() => d.test(input.value.trim(), withOpenNote, test));
+	test.onclick = () => once(() => d.test(input.value.trim(), withOpenNote, test, say));
 	input.addEventListener("keydown", (e) => {
 		if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
 			e.preventDefault();

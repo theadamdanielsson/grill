@@ -188,7 +188,7 @@ const SPECS: Spec[] = [
 ];
 
 /** How Grill works, for questions about it: what the model reads before answering one. */
-export const GRILL_GUIDE = `Grill is an Obsidian plugin. It opens in a side pane (the flame icon, or the command "Open Grill"). Its home screen has one message box with two buttons, Send and Test me. The look, matching Obsidian or an arcade cabinet, is under Appearance in settings.
+export const GRILL_GUIDE = `Grill is an Obsidian plugin. It opens in a side pane (the flame icon, or the command "Open Grill"). Its home screen has one message box with two buttons, Send and Test me. Above it, the note that is open is shown at a flame with up to six notes linked to it around it; pressing one adds it to the message. The look, matching Obsidian or an arcade cabinet, is under Appearance in settings.
 
 Send starts a chat: a conversation about your notes in which nothing is graded. It opens on the note beside it and answers from that note, the notes it links to, a map of the vault, and Grill's record of how you have done. Chat can read, search, change and create notes; a change shows a permission card first unless the level under the chat box is Auto. Plan only proposes. Every conversation is saved under Grill/Learn/. Right-click selected text and choose Grill to ask about it, explain it, rewrite it or make a note from it. The Prompts button under the box offers ready prompts and your saved ones; a saved prompt is a note in Grill/Prompts/ (command: New saved prompt), and {{selection}} in it marks where selected text goes.
 

@@ -73,6 +73,7 @@ const FILLER = new Set(
 		"please can could would will want wanna like lets let do just only some all any every everything anything something whatever " +
 		"test tests tested grill grilled quiz quizzed ask asked question questions note notes stuff material " +
 		"give get make start run study revise review practice practise go know what " +
+		"tell show explain teach help " +
 		"new fresh another again more random"
 	).split(" "),
 );
