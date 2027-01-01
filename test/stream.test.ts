@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readPiece, streamCall, streamText, StreamCall, StreamUnavailable, takeLines, withoutThinking } from "../src/stream";
+import { readPiece, streamCall, streamText, StreamCall, StreamUnavailable, takeLines } from "../src/stream";
 import { replyInProgress } from "../src/llm";
 import { cloud } from "../src/cloud";
 
@@ -23,12 +23,11 @@ function answering(chunks: string[], type = "text/event-stream", status = 200): 
 const run = (fetchImpl: typeof fetch, heard: string[] = []) => ({ onText: (t: string) => void heard.push(t), idleMs: 5000, fetch: fetchImpl });
 
 test("lines are taken whole, and the unfinished one is kept for the next read", () => {
-	const a = takeLines('event: x\ndata: {"a":1}\n\ndata: {"b"', "chat");
+	const a = takeLines('event: x\ndata: {"a":1}\n\ndata: {"b"');
 	assert.deepEqual(a.payloads, ['{"a":1}']);
 	assert.equal(a.pending, 'data: {"b"');
-	const b = takeLines(`${a.pending}:2}\r\ndata: [DONE]\n`, "chat");
+	const b = takeLines(`${a.pending}:2}\r\ndata: [DONE]\n`);
 	assert.deepEqual(b.payloads, ['{"b":2}']);
-	assert.deepEqual(takeLines('{"x":1}\n\n{"y":2}\n', "ollama").payloads, ['{"x":1}', '{"y":2}']);
 });
 
 test("each provider's stream is read in its own shape", () => {
@@ -39,7 +38,6 @@ test("each provider's stream is read in its own shape", () => {
 	assert.equal(readPiece("chat", { choices: [{ delta: { content: "yo" } }] }).text, "yo");
 	assert.equal(readPiece("chat", { choices: [{ delta: {}, finish_reason: "length" }] }).truncated, true);
 	assert.equal(readPiece("gemini", { candidates: [{ content: { parts: [{ text: "a" }, { text: "b" }] } }] }).text, "ab");
-	assert.equal(readPiece("ollama", { message: { content: "ok" } }).text, "ok");
 	assert.deepEqual(readPiece("chat", { grill: { credits: 12, cost: 0.4 } }), { credits: 12, cost: 0.4 });
 	assert.deepEqual(readPiece("chat", "nonsense"), {});
 });
@@ -96,16 +94,6 @@ test("leaving the conversation stops the request and is not mistaken for a faile
 	const p = streamText(call("chat"), { ...run(hanging), signal: stop.signal });
 	stop.abort();
 	await assert.rejects(p, (e: Error) => e.name === "AbortError");
-});
-
-test("a local model's thinking is not part of the reply", async () => {
-	assert.equal(withoutThinking("<think>hm, let me"), "");
-	assert.equal(withoutThinking("<think>hm</think>\nThe answer"), "The answer");
-	const heard: string[] = [];
-	const chunks = ['{"message":{"content":"<think>hm"}}\n', '{"message":{"content":"</think>Four."}}\n{"done":true,"done_reason":"stop"}\n'];
-	const got = await streamText(call("ollama"), run(answering(chunks, "application/x-ndjson"), heard));
-	assert.equal(got.text, "Four.");
-	assert.deepEqual(heard, ["", "Four."]);
 });
 
 test("a diagram's source stays out of a reply until it is whole", () => {

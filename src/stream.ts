@@ -11,12 +11,12 @@
  * pane, a provider that is down), it throws `StreamUnavailable` before anything has been
  * written, and the caller asks the old way instead.
  */
-import { anthropicAuth, API_BASE, capabilities, CUT_OFF, geminiRoom, geminiTakesLevel, isOpenAIReasoning, ollamaUrl, openAIToolsByResponses, readsImages, type LLMConfig } from "./providers";
+import { anthropicAuth, API_BASE, capabilities, CUT_OFF, geminiRoom, geminiTakesLevel, isOpenAIReasoning, openAIToolsByResponses, readsImages, type LLMConfig } from "./providers";
 import type { ImageInput } from "./images";
 import { cloud } from "./cloud";
 
 /** "responses" is OpenAI's Responses API, used where a chat has tools. */
-export type StreamKind = "anthropic" | "chat" | "responses" | "gemini" | "ollama";
+export type StreamKind = "anthropic" | "chat" | "responses" | "gemini";
 
 export interface StreamCall {
 	kind: StreamKind;
@@ -141,19 +141,6 @@ export function streamCall(cfg: LLMConfig, p: StreamPrompt, o: StreamOptions = {
 					systemInstruction: { parts: [{ text: p.system }] },
 					contents: [{ role: "user", parts: [{ text: flat }, ...images.map((i) => ({ inlineData: { mimeType: i.mediaType, data: i.dataBase64 } }))] }],
 					generationConfig: { maxOutputTokens: geminiRoom(cfg.model, p.maxTokens), ...(geminiTakesLevel(cfg.model) ? { thinkingConfig: { thinkingLevel: "MEDIUM" } } : {}) },
-				},
-			};
-		case "ollama":
-			return {
-				kind: "ollama",
-				url: `${ollamaUrl(cfg.baseUrl)}/api/chat`,
-				headers: json,
-				body: {
-					model: cfg.model,
-					stream: true,
-					think: false,
-					messages: images.length ? [messages[0], { role: "user", content: flat, images: images.map((i) => i.dataBase64) }] : messages,
-					options: { num_predict: p.maxTokens },
 				},
 			};
 	}
@@ -390,38 +377,23 @@ export function readPiece(kind: StreamKind, payload: unknown): StreamPiece {
 			if (cand?.finishReason === CUT_OFF.gemini) piece.truncated = true;
 			break;
 		}
-		case "ollama": {
-			const text = str(obj(j.message)?.content);
-			if (text) piece.text = text;
-			if (j.done_reason === CUT_OFF.ollama) piece.truncated = true;
-			break;
-		}
 	}
 	return piece;
 }
 
 /** Split what has arrived into whole lines, keeping the unfinished last one for the
- * next read. Returns the payload of each line that carries one: the text after `data:`
- * in an event stream, the line itself where every line is an object. */
-export function takeLines(pending: string, kind: StreamKind): { payloads: string[]; pending: string } {
+ * next read. Returns the payload of each line that carries one: the text after `data:`. */
+export function takeLines(pending: string): { payloads: string[]; pending: string } {
 	const lines = pending.split(/\r?\n/);
 	const rest = lines.pop() ?? "";
 	const payloads: string[] = [];
 	for (const line of lines) {
-		if (kind === "ollama") {
-			if (line.trim()) payloads.push(line.trim());
-		} else if (line.startsWith("data:")) {
+		if (line.startsWith("data:")) {
 			const data = line.slice(5).trim();
 			if (data && data !== "[DONE]") payloads.push(data);
 		}
 	}
 	return { payloads, pending: rest };
-}
-
-/** A local reasoning model that thinks out loud despite being asked not to: what it
- * thought is not part of the reply, finished or not. */
-export function withoutThinking(text: string): string {
-	return text.replace(/<think>[\s\S]*?(<\/think>|$)/gi, "").trimStart();
 }
 
 export interface StreamResult {
@@ -562,7 +534,6 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 			parts.set(part.index, call);
 		}
 	};
-	const shown = (): string => (call.kind === "ollama" ? withoutThinking(text) : text);
 	const take = (payload: string): void => {
 		let parsed: unknown;
 		try {
@@ -578,7 +549,7 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 		if (piece.newMessage && text.trim()) text = `${text.trimEnd()}\n\n`;
 		if (piece.text) {
 			text += piece.text;
-			run.onText(shown());
+			run.onText(text);
 		}
 	};
 	try {
@@ -606,9 +577,9 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 			note(whole);
 			if (!whole.text && !parts.size) throw new StreamUnavailable("an empty reply");
 			text = whole.text ?? "";
-			if (text) run.onText(shown());
+			if (text) run.onText(text);
 			const calls = assemble(parts);
-			return { text: shown(), truncated: !!whole.truncated, calls, ...own.finish(call.kind, calls, keepReasoning) };
+			return { text, truncated: !!whole.truncated, calls, ...own.finish(call.kind, calls, keepReasoning) };
 		}
 		const reader = resp.body.getReader();
 		const decoder = new TextDecoder();
@@ -618,23 +589,23 @@ export async function streamText(call: StreamCall, run: StreamRun): Promise<Stre
 				const { done, value } = await reader.read();
 				alive();
 				if (done) break;
-				const lines = takeLines(pending + decoder.decode(value, { stream: true }), call.kind);
+				const lines = takeLines(pending + decoder.decode(value, { stream: true }));
 				pending = lines.pending;
 				lines.payloads.forEach(take);
 			}
 			// A last line with no newline after it.
-			takeLines(`${pending}\n`, call.kind).payloads.forEach(take);
+			takeLines(`${pending}\n`).payloads.forEach(take);
 		} catch (e) {
 			if (run.signal?.aborted) throw e;
 			// Asked again without streaming, which knows each provider's errors; what went
 			// wrong here is kept as the cause.
-			if (!shown() && !parts.size) throw new StreamUnavailable(timedOut ? "no answer in time" : "broke off before it began", e);
+			if (!text && !parts.size) throw new StreamUnavailable(timedOut ? "no answer in time" : "broke off before it began", e);
 			if (e instanceof Error && e.name !== "AbortError" && !(e instanceof TypeError)) throw e;
 			throw new Error(timedOut ? "The reply stopped arriving part way through. Try again." : "The reply broke off part way through. Try again.");
 		}
 		const calls = assemble(parts);
-		if (!shown() && !calls.length) throw new StreamUnavailable("an empty reply");
-		return { text: shown(), truncated, calls, ...own.finish(call.kind, calls, keepReasoning) };
+		if (!text && !calls.length) throw new StreamUnavailable("an empty reply");
+		return { text, truncated, calls, ...own.finish(call.kind, calls, keepReasoning) };
 	} finally {
 		window.clearTimeout(timer);
 		run.signal?.removeEventListener("abort", left);

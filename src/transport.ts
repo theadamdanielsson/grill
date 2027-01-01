@@ -9,7 +9,7 @@
 import { requestUrl, RequestUrlParam, RequestUrlResponse } from "obsidian";
 import type { ImageInput } from "./images";
 import { cloud, cloudHeaders } from "./cloud";
-import { anthropicAuth, API_BASE, capabilities, CUT_OFF, geminiRoom, geminiTakesLevel, isOpenAIReasoning, ollamaUrl, who, type LLMConfig, type ProviderId } from "./providers";
+import { anthropicAuth, API_BASE, capabilities, CUT_OFF, geminiRoom, geminiTakesLevel, isOpenAIReasoning, who, type LLMConfig, type ProviderId } from "./providers";
 
 /** How long an agent program is given for one answer: it has to start first. */
 const AGENT_TIMEOUT_MS = 240_000;
@@ -25,7 +25,7 @@ interface HttpCall {
 }
 
 interface ApiErrorBody {
-	// Most providers send an object; Ollama sends the sentence itself.
+	// Most providers send an object; some endpoints send the sentence itself.
 	error?: { message?: string; status?: string } | string;
 }
 
@@ -82,7 +82,6 @@ export function apiError(provider: ProviderId, model: string | null, resp: { sta
 	let message: string;
 	if (status === 401) message = `${name} rejected the API key. Check it in Grill's settings.`;
 	else if (status === 403) message = `${name} refused this request. The key may not have access to ${model ? `'${model}'` : "it"}.${theirs}`;
-	else if (status === 404 && provider === "ollama" && model) message = `Ollama doesn't have '${model}' yet. Run: ollama pull ${model}`;
 	else if (status === 404 && model && provider !== "custom") message = `${name} has no model called '${model}'. Pick another in Grill's settings.`;
 	else if (status === 404) message = `${name} answered "not found". Check the address${model ? " and the model name" : ""}.`;
 	else if (status === 429) message = `${name} is rate-limiting this key, or its quota is used up. Wait a minute and try again.${theirs}`;
@@ -100,7 +99,6 @@ export function unreachable(provider: ProviderId, url: string): Error {
 	} catch {
 		/* not an address at all: say so without one */
 	}
-	if (provider === "ollama") return new Error(`Couldn't reach Ollama${at ? ` at ${at}` : ""}. Check that it's running.`);
 	if (provider === "custom") return new Error(`Couldn't reach your endpoint${at ? ` at ${at}` : ""}. Check the base URL and that it's running.`);
 	return new Error(`Couldn't reach ${who(provider)}. Check your connection and try again.`);
 }
@@ -132,11 +130,6 @@ interface ChatCompletionResponse {
 
 interface GeminiGenerateResponse {
 	candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
-}
-
-interface OllamaChatResponse {
-	message?: { content?: string };
-	done_reason?: string;
 }
 
 const chatTruncated = (json: unknown): boolean =>
@@ -286,34 +279,6 @@ function buildCall(
 				extract: (json) => (json as GeminiGenerateResponse).candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join(""),
 				truncated: (json) => (json as GeminiGenerateResponse | null)?.candidates?.[0]?.finishReason === CUT_OFF.gemini,
 			};
-		case "ollama": {
-			const userMessage: Record<string, unknown> = { role: "user", content: flatUser };
-			if (images.length) userMessage.images = images.map((im) => im.dataBase64);
-			return {
-				url: `${ollamaUrl(cfg.baseUrl)}/api/chat`,
-				headers: { "content-type": "application/json" },
-				body: {
-					model: cfg.model,
-					stream: false,
-					// Local reasoning models (Qwen3, DeepSeek-R1, GPT-OSS, ...) default to
-					// thinking mode, spending many seconds on hidden tokens before they
-					// answer. Grill wants one JSON object, not a chain of thought, so turn
-					// it off: ~24x faster on Qwen3 (14s -> 0.6s) and a verified no-op on
-					// non-thinking models like Llama and Gemma.
-					think: false,
-					messages: [{ role: "system", content: system }, userMessage],
-					format: schema,
-					options: { num_predict: maxTokens },
-				},
-				// Belt-and-suspenders: if a model ignores think:false and still emits an
-				// inline <think> block, strip it so the JSON parse downstream stays clean.
-				extract: (json) => {
-					const c = (json as OllamaChatResponse).message?.content;
-					return c ? c.replace(/<think>[\s\S]*?<\/think>/gi, "").trim() : c;
-				},
-				truncated: (json) => (json as OllamaChatResponse | null)?.done_reason === CUT_OFF.ollama,
-			};
-		}
 		case "deepseek": {
 			const asked = `${flatUser}\n\nRespond ONLY with a json object matching this JSON Schema exactly:\n${JSON.stringify(schema)}`;
 			return {
@@ -557,9 +522,9 @@ export function timedRequest(req: RequestUrlParam, ms = 60_000): Promise<Request
 	return withTimeout(requestUrl(req), ms);
 }
 
-/** How long one model call may take before Grill gives up on it. Local servers (and
- * custom endpoints, which are often local or a proxy) get far longer: a CPU-bound
- * model can legitimately take minutes. */
+/** How long one model call may take before Grill gives up on it. Custom endpoints,
+ * which are often local or a proxy, get far longer: a CPU-bound model can legitimately
+ * take minutes. */
 export function requestTimeoutMs(cfg: LLMConfig): number {
 	return capabilities(cfg).local ? 300_000 : 180_000;
 }

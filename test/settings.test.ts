@@ -20,7 +20,7 @@ const withoutCloud = (): void => {
 };
 withoutCloud();
 
-const noKeys = (): ApiKeys => ({ anthropic: "", openai: "", gemini: "", deepseek: "", ollama: "", custom: "" }) as ApiKeys;
+const noKeys = (): ApiKeys => ({ anthropic: "", openai: "", gemini: "", deepseek: "", custom: "" }) as ApiKeys;
 const VAULT = "2fe04f6f57789abb";
 const sid = (p: string): string => `grill-${VAULT}-${p}`;
 
@@ -279,12 +279,12 @@ test("with Grill Cloud on, it has the first section and the page still has no du
 	cloud.privacyUrl = "https://grill.example/privacy";
 	cloud.termsUrl = "https://grill.example/terms";
 	try {
-		for (const provider of ["anthropic", "ollama", "custom", "grillcloud"]) {
+		for (const provider of ["anthropic", "custom", "grillcloud"]) {
 			const { tab } = await boot({ data: { settings: { provider } } }, keychain());
 			const defs = sectionDefs(tab);
 			assert.deepEqual(
 				defs.map((d) => d.heading ?? d.name),
-				["Grill Cloud", "Chat", "Appearance", "Learn more", "Your own key or Ollama", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"],
+				["Grill Cloud", "Chat", "Appearance", "Learn more", "Your own key", "Programs on this computer", "Tools and skills", "Studying", "Exams", "Folders", "From other AI chats", "Your profile", "Tuning", "Data"],
 			);
 			const every = names(defs);
 			assert.equal(new Set(every).size, every.length, `duplicate row names (${provider})`);
@@ -297,7 +297,7 @@ test("with Grill Cloud on, it has the first section and the page still has no du
 });
 
 test("the searchable definitions and the classic page list the same rows", async () => {
-	for (const provider of ["anthropic", "openai", "gemini", "deepseek", "ollama", "custom"]) {
+	for (const provider of ["anthropic", "openai", "gemini", "deepseek", "custom"]) {
 		const disk = { data: { settings: { provider } } };
 		const { tab } = await boot(disk, keychain());
 		const defs = sectionDefs(tab);
@@ -314,7 +314,7 @@ test("the searchable definitions and the classic page list the same rows", async
 		const shown = (items: any[]): string[] =>
 			items.flatMap((it) => (it.items ? shown(it.items) : it.visible() ? [it.name] : []));
 		const defined = shown(defs);
-		assert.ok(defined.includes(provider === "ollama" ? "Ollama server" : "API key"), provider);
+		assert.ok(defined.includes("API key"), provider);
 		assert.equal(defined.includes("Base URL"), provider === "custom");
 
 		// Every definition renders (callbacks and all) without throwing, and never
@@ -400,13 +400,9 @@ test("definitions built once at load still show what's true when the tab is open
 
 	// Rows follow the live provider too, without new definitions.
 	assert.equal(def("API key").visible(), true);
-	assert.equal(def("Ollama server").visible(), false);
 	assert.equal(def("Base URL").visible(), false);
 	assert.equal(def("Custom model ID").visible(), false);
-	s.provider = "ollama";
-	assert.equal(def("API key").visible(), false);
-	assert.equal(def("Ollama server").visible(), true);
-	assert.equal(controls("API key").length, 0, "a hidden row renders nothing");
+	assert.equal(controls("Base URL").length, 0, "a hidden row renders nothing");
 	s.provider = "custom";
 	assert.equal(def("Base URL").visible(), true);
 	assert.equal(def("API key").visible(), true);
@@ -481,4 +477,36 @@ test("an answer given while an agent's answers are being folded in is kept", asy
 	assert.equal(plugin.mastery.N?.correct, 1, "and the agent's");
 	assert.equal(plugin.concepts[N].correct, 1);
 	assert.deepEqual(plugin.concepts[N], (saved.concepts as Record<string, unknown>)[N], "memory matches what was saved");
+});
+
+test("someone who was on Ollama is sent nowhere until they pick a provider", async () => {
+	const disk = { data: { settings: { provider: "ollama", ollamaUrl: "http://localhost:11434", apiKeys: { anthropic: "sk-ant-old", ollama: "" }, models: { ollama: "qwen3:8b" } } } as any };
+	const kc = keychain();
+	const first = await boot(disk, kc);
+	assert.equal(first.plugin.modelConfig(), null, "an old Anthropic key is not picked up");
+	assert.equal(first.plugin.llmConfig(), null);
+	assert.equal(first.plugin.askToUseModel(), true, "they are told why");
+	await first.plugin.persist();
+	assert.equal(disk.data.settings.ollamaUrl, undefined);
+	assert.ok(!("ollama" in disk.data.settings.models));
+	// Still held back on the next launch, when "ollama" is no longer on disk.
+	const second = await boot(disk, kc);
+	assert.notEqual(disk.data.settings.provider, "ollama");
+	assert.equal(second.plugin.modelConfig(), null);
+	// The settings page shows no provider as picked, so picking Anthropic is a change.
+	let value = "";
+	let change: (v: string) => unknown = () => {};
+	const row: any = fakeSetting();
+	row.addDropdown = (cb: (c: any) => void) => {
+		const c: any = new Proxy({}, { get: (_t, k) => (k === "setValue" ? (v: string) => ((value = v), c) : k === "onChange" ? (fn: typeof change) => ((change = fn), c) : () => c) });
+		cb(c);
+		return row;
+	};
+	sectionDefs(second.tab).flatMap((d) => d.items).find((i: any) => i.name === "Provider").render(row);
+	assert.equal(value, "");
+	await change("");
+	assert.equal(second.plugin.modelConfig(), null);
+	await change("anthropic");
+	assert.equal(second.plugin.modelConfig().apiKey, "sk-ant-old");
+	assert.equal((await boot(disk, kc)).plugin.modelConfig().apiKey, "sk-ant-old");
 });

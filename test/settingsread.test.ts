@@ -8,7 +8,6 @@ test("a stored setting that can't be read is its default, and the rest are kept"
 		provider: "nonsense",
 		questionsPerSession: 12,
 		folder: "  Study  ",
-		ollamaUrl: "   ",
 		questionFormats: "essay",
 		easyDays: [0, 7, "1", 6],
 		excludedFolders: ["A", 3, "B"],
@@ -23,7 +22,6 @@ test("a stored setting that can't be read is its default, and the rest are kept"
 	assert.equal(s.provider, d.provider);
 	assert.equal(s.questionsPerSession, 12);
 	assert.equal(s.folder, "Study");
-	assert.equal(s.ollamaUrl, d.ollamaUrl);
 	assert.equal(s.questionFormats, "mixed");
 	assert.deepEqual(s.easyDays, [0, 6]);
 	assert.deepEqual(s.excludedFolders, ["A", "B"]);

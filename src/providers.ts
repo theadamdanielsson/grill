@@ -4,7 +4,7 @@
 import type { ImageInput } from "./images";
 import { cloud, cloudEnabled, type CloudHeard } from "./cloud";
 
-export type ProviderId = "anthropic" | "openai" | "gemini" | "deepseek" | "ollama" | "custom" | "grillcloud";
+export type ProviderId = "anthropic" | "openai" | "gemini" | "deepseek" | "custom" | "grillcloud";
 
 export interface ProviderInfo {
 	label: string;
@@ -21,7 +21,7 @@ export interface ProviderInfo {
 	embeddings: boolean;
 	/** Can be given tools in Chat. Grill Cloud's depends on its server (see capabilities). */
 	tools: boolean;
-	/** On the user's own machine or endpoint: given longer, and smaller prompts. */
+	/** On the user's own endpoint, often this machine: given longer, and smaller prompts. */
 	local: boolean;
 }
 
@@ -82,18 +82,6 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
 		embeddings: false,
 		tools: true,
 		local: false,
-	},
-	ollama: {
-		label: "Ollama (local)",
-		defaultModel: "qwen3:8b",
-		keyPlaceholder: "",
-		keyUrl: "ollama.com",
-		needsKey: false,
-		fallbackModels: [],
-		vision: (m) => /(llava|vision|-vl\b|moondream|bakllava|minicpm-v|gemma3|llama3\.2-vision|qwen2(\.5)?-?vl)/i.test(m),
-		embeddings: true,
-		tools: false,
-		local: true,
 	},
 	custom: {
 		label: "Custom (OpenAI-compatible)",
@@ -182,7 +170,7 @@ export interface ModelConfig {
 	provider: ProviderId;
 	apiKey: string;
 	model: string;
-	/** Ollama server URL, e.g. http://localhost:11434 */
+	/** The custom endpoint's base URL, e.g. https://openrouter.ai/api/v1 */
 	baseUrl?: string;
 	/** Set on a Grill Cloud config: see CloudLink. */
 	cloud?: CloudLink;
@@ -236,20 +224,13 @@ export function anthropicTakesEffort(model: string): boolean {
 	return model.startsWith("claude-") && !/^claude-(\d|instant|haiku-4|sonnet-4(?!-[6-9]\b)|opus-4(?!-[5-9]\b))/.test(model);
 }
 
-/** Where each provider's API is. Ollama's is the user's own server (see ollamaUrl). */
+/** Where each provider's API is. A custom endpoint's is the user's own setting. */
 export const API_BASE = {
 	anthropic: "https://api.anthropic.com/v1",
 	openai: "https://api.openai.com/v1",
 	deepseek: "https://api.deepseek.com",
 	gemini: "https://generativelanguage.googleapis.com/v1beta",
 } as const;
-
-export const OLLAMA_DEFAULT_URL = "http://localhost:11434";
-
-/** The Ollama server to call, without a trailing slash. */
-export function ollamaUrl(baseUrl: string | undefined): string {
-	return (baseUrl ?? OLLAMA_DEFAULT_URL).replace(/\/$/, "");
-}
 
 /** The headers every Anthropic request carries. */
 export function anthropicAuth(apiKey: string): Record<string, string> {
@@ -280,7 +261,7 @@ export function geminiRoom(model: string, tokens: number): number {
 }
 
 /** The stop reason that means a reply was cut off by its token budget, by API shape. */
-export const CUT_OFF = { anthropic: "max_tokens", chat: "length", responses: "max_output_tokens", gemini: "MAX_TOKENS", ollama: "length" } as const;
+export const CUT_OFF = { anthropic: "max_tokens", chat: "length", responses: "max_output_tokens", gemini: "MAX_TOKENS" } as const;
 
 /** What a model config can do, in one place: everything that differs by provider and
  * isn't how the request is spelled. */
@@ -293,7 +274,7 @@ export interface Capabilities {
 	webSearch: boolean;
 	vision: boolean;
 	embeddings: boolean;
-	/** On the user's own machine or endpoint: given longer, and smaller prompts. */
+	/** On the user's own endpoint, often this machine: given longer, and smaller prompts. */
 	local: boolean;
 	/** Spends Grill Cloud credits, so nothing runs in the background on it. */
 	metered: boolean;

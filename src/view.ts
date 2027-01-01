@@ -10,7 +10,7 @@ import { adjudicateBridges, ConceptTarget, debriefSession, discussQuestion, embe
 import { contentWords } from "./text";
 import { cleanDiagram, cleanText, Grade, Question } from "./question";
 import { CloudError } from "./transport";
-import { capabilities, LLMConfig, OLLAMA_DEFAULT_URL, offeredProviders, ProviderId, PROVIDERS, readsImages, supportsEmbeddings, supportsVision } from "./providers";
+import { capabilities, LLMConfig, offeredProviders, ProviderId, PROVIDERS, readsImages, supportsEmbeddings, supportsVision } from "./providers";
 import { Verdict } from "./mastery";
 import { detectOcclusionRegions } from "./ocr";
 import { canDraw, captureDrawing, EXCALIDRAW_PLUGIN_ID, newDrawing, showDrawing } from "./draw";
@@ -72,6 +72,7 @@ import { streamDrawer, type StreamDrawer } from "./streamdraw";
 import { activitySummary, AgentEvent, agentBrief, AGENT_LEVELS, claudeOffers, PermissionAnswer, PermissionAsk, runAgent } from "./agent";
 import { codexTrust, setupToAsk, type SetupOwner } from "./foldertrust";
 import type { VaultPort } from "./vaulttools";
+import { mustPickProvider } from "./settings";
 import { applyIntensity, type SettingsPort } from "./settingstools";
 import { RECORD_RULES, RECORD_TOOLS, runRecordQuery, type RecordPort, type StudyOffer } from "./recordtools";
 import { SessionGrades } from "./sessiongrades";
@@ -859,7 +860,7 @@ export class SessionView extends ItemView {
 		if (step === 1) {
 			if (own || !cloudEnabled()) {
 				// A key of one's own: the same fields the settings tab writes.
-				screen.createDiv({ cls: "grill-section-label", text: "Your own key or Ollama" });
+				screen.createDiv({ cls: "grill-section-label", text: "Your own key" });
 				screen.createEl("p", { cls: "grill-meta", text: "Grill chats, edits notes and writes your questions on a model you pay for or run yourself." });
 				this.renderProviderSetup(screen.createDiv({ cls: "grill-onboard-setup" }));
 				const cont = screen.createEl("button", { text: "Continue", cls: "mod-cta grill-start-btn grill-primary-cta" });
@@ -955,7 +956,7 @@ export class SessionView extends ItemView {
 			const cap = (t: string): string => (lead ? t : t.charAt(0).toUpperCase() + t.slice(1));
 			const mine = screen.createDiv({ cls: "grill-onboard-others" });
 			if (lead) mine.createSpan({ cls: "grill-meta", text: lead });
-			mine.createEl("a", { text: cap("use my own API key or Ollama") }).onclick = () => this.renderOnboarding(1, true, others);
+			mine.createEl("a", { text: cap("use my own API key") }).onclick = () => this.renderOnboarding(1, true, others);
 			// With no program here to start on: the free one.
 			if (!program && Platform.isDesktopApp && canInstall()) {
 				const mb = this.plugin.opencodeDownloadSize();
@@ -1117,7 +1118,7 @@ export class SessionView extends ItemView {
 					this.plugin.openSettings();
 					notice.hide();
 				};
-				f.createSpan({ text: " to use your own key or Ollama." });
+				f.createSpan({ text: " to use your own key." });
 			}),
 			15000,
 		);
@@ -1225,18 +1226,11 @@ export class SessionView extends ItemView {
 		pick.value = p;
 		pick.onchange = () => {
 			s.provider = pick.value as ProviderId;
+			s.ollamaGone = false;
 			save();
 			this.renderProviderSetup(el);
 		};
 
-		if (p === "ollama") {
-			const url = row("Ollama server").createEl("input", { attr: { type: "text", placeholder: OLLAMA_DEFAULT_URL } });
-			url.value = s.ollamaUrl;
-			url.onchange = () => {
-				s.ollamaUrl = url.value.trim() || OLLAMA_DEFAULT_URL;
-				save();
-			};
-		}
 		if (p === "custom") {
 			const base = row("Base URL").createEl("input", { attr: { type: "text", placeholder: "https://openrouter.ai/api/v1" } });
 			base.value = s.customBaseUrl;
@@ -1251,16 +1245,16 @@ export class SessionView extends ItemView {
 				save();
 			};
 		}
-		if (p !== "ollama") {
-			const keyRow = row(p === "custom" ? "API key (optional)" : "API key");
-			const key = keyRow.createEl("input", { attr: { type: "password", placeholder: info.keyPlaceholder } });
-			key.value = s.apiKeys[p] ?? "";
-			key.onchange = () => {
-				s.apiKeys[p] = key.value.trim();
-				save();
-			};
-			if (info.keyUrl) el.createEl("p", { cls: "grill-meta", text: `Get a key at ${info.keyUrl}.` });
-		}
+		const keyRow = row(p === "custom" ? "API key (optional)" : "API key");
+		const key = keyRow.createEl("input", { attr: { type: "password", placeholder: info.keyPlaceholder } });
+		key.value = s.apiKeys[p] ?? "";
+		key.onchange = () => {
+			s.apiKeys[p] = key.value.trim();
+			// Entering a key, or going on with the one shown, is choosing its provider.
+			if (s.apiKeys[p]) s.ollamaGone = false;
+			save();
+		};
+		if (info.keyUrl) el.createEl("p", { cls: "grill-meta", text: `Get a key at ${info.keyUrl}.` });
 
 		const checkRow = el.createDiv({ cls: "grill-onboard-check" });
 		const check = checkRow.createEl("button", { text: "Check it works" });
@@ -1809,8 +1803,8 @@ export class SessionView extends ItemView {
 		if (Platform.isDesktopApp) have.push(...ENGINE_IDS.filter((id) => ENGINES[id].find(s)));
 		let now = have.includes(s.chatEngine) ? s.chatEngine : "model";
 		// Nothing set up but a program that works: Chat runs on that instead of on nothing.
-		// Not for someone still to say whether a model may be used (see askToUseModel).
-		if (now === "model" && have.length > 1 && s.modelAgreed && !this.plugin.modelConfig()) {
+		// Not for someone still to say what may be used (see askToUseModel).
+		if (now === "model" && have.length > 1 && s.modelAgreed && !mustPickProvider(s) && !this.plugin.modelConfig()) {
 			now = s.chatEngine = have[1];
 			void this.plugin.persist();
 		}
@@ -5799,7 +5793,7 @@ export class SessionView extends ItemView {
 			// reads as "images are broken" rather than "this model doesn't support vision".
 			if (cfg && !cfg.agent && s.sendImages && !supportsVision(cfg.provider, cfg.model) && this.notesWithUnsentImages.size > 0) {
 				new Notice(
-					`Grill: ${cfg.model} can't read images, so this session will quiz on text only. Switch to a vision model (Claude, GPT-4o/5, Gemini, or a vision Ollama model) to include them.`,
+					`Grill: ${cfg.model} can't read images, so this session will quiz on text only. Switch to a vision model (Claude, GPT-4o/5, or Gemini) to include them.`,
 					8000,
 				);
 			}

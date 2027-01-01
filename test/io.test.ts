@@ -107,9 +107,9 @@ test("a refusal is said in plain words and is not retried", async () => {
 	assert.equal(await testModel({ ...anthropic, model: "claude-nope" }), "Anthropic has no model called 'claude-nope'. Pick another in Grill's settings.");
 	assert.equal(calls, 1);
 
-	// Ollama sends its error as a bare sentence, and a missing model has a one-line fix.
-	reply(404, { error: "model 'qwen3:8b' not found" });
-	assert.equal(await testModel({ provider: "ollama", apiKey: "", model: "qwen3:8b", baseUrl: "http://localhost:11434" }), "Ollama doesn't have 'qwen3:8b' yet. Run: ollama pull qwen3:8b");
+	// Some endpoints send the error as a bare sentence.
+	reply(400, { error: "the model is still loading" });
+	assert.equal(await testModel({ provider: "custom", apiKey: "", model: "local-model", baseUrl: "http://localhost:1234/v1" }), 'Your endpoint answered with an error (400). Your endpoint said: "the model is still loading"');
 
 	reply(400, { error: { message: "max_tokens: too large" } });
 	assert.equal(await testModel(anthropic), 'Anthropic answered with an error (400). Anthropic said: "max_tokens: too large"');
@@ -121,8 +121,8 @@ test("a server that can't be reached is named, with what to check", async () => 
 		throw new Error("net::ERR_CONNECTION_REFUSED");
 	};
 	assert.equal(
-		await testModel({ provider: "ollama", apiKey: "", model: "qwen3:8b", baseUrl: "http://localhost:11434" }),
-		"Couldn't reach Ollama at http://localhost:11434. Check that it's running.",
+		await testModel({ provider: "custom", apiKey: "", model: "local-model", baseUrl: "http://localhost:1234/v1" }),
+		"Couldn't reach your endpoint at http://localhost:1234. Check the base URL and that it's running.",
 	);
 	assert.equal(await testModel(anthropic), "Couldn't reach Anthropic. Check your connection and try again.");
 });
@@ -137,9 +137,9 @@ test("a model list that can't be fetched says why instead of coming back empty",
 	net.handler = async () => {
 		throw new Error("net::ERR_CONNECTION_REFUSED");
 	};
-	assert.deepEqual(await listModels("ollama", "", "http://localhost:11434/"), {
+	assert.deepEqual(await listModels("custom", "", "http://localhost:1234/v1"), {
 		models: [],
-		problem: "Couldn't reach Ollama at http://localhost:11434. Check that it's running.",
+		problem: "Couldn't reach your endpoint at http://localhost:1234. Check the base URL and that it's running.",
 	});
 });
 

@@ -12,7 +12,7 @@ Featured in [This Week in Obsidian #44](https://thisweekinobsidian.substack.com/
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/play-dark.svg"><img src="docs/icons/play.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> How to use it
 
-1. **Start free.** On first run, pick what to do first: ask about your notes, clean up a note, or be tested on one. That starts Grill Cloud: no API key, no sign-up, and a few free credits to try it. When the credits run out, Grill offers the monthly plan and the other ways to run it: Claude Code, Codex or opencode on your computer, or your own API key or Ollama. To start on one of those instead, press "Other ways to run Grill" at the bottom.
+1. **Start free.** On first run, pick what to do first: ask about your notes, clean up a note, or be tested on one. That starts Grill Cloud: no API key, no sign-up, and a few free credits to try it. When the credits run out, Grill offers the monthly plan and the other ways to run it: Claude Code, Codex or opencode on your computer, or your own API key. To start on one of those instead, press "Other ways to run Grill" at the bottom.
 2. **Chat.** Ask about the note you have open, or tell Grill what to do with it. It can explain, summarise, find things across the vault, read the web, use your MCP servers and skills, and edit or create notes, asking your permission before a change.
 3. **Test.** Press **Test me** and choose what to be tested on. Grill writes questions from your notes and marks what you type back, with partial credit and specific feedback. What you missed comes back sooner in the schedule.
 
@@ -27,7 +27,7 @@ The home screen suggests where to go from your record: the questions you last mi
 - **Photos, scans and PDFs into notes:** pick a photo of handwriting, a slide, a scanned page or a PDF, and Grill writes it out as a Markdown note with the formulas in LaTeX. The note links to the original so you can check it. Run "Turn a photo, scan or PDF into a note", or right-click a picture or PDF in your vault. On a phone the picker opens the camera.
 - **No setup:** [Grill Cloud](#grill-cloud) answers, writes questions and grades with no API key and no account. It works on your phone, reads the images in your notes, and your notes are not trained on. Free to try.
 - **Or a program on your computer:** [Claude Code, Codex or opencode](#with-claude-code-or-codex), with your own sign-in. opencode has free models and needs no account.
-- **Or your own key:** Claude, GPT, Gemini, DeepSeek, any OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio), or a local model through Ollama.
+- **Or your own key:** Claude, GPT, Gemini, DeepSeek, any OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio).
 - **MCP servers, with sign-in:** Chat on Grill Cloud or your own key uses the tools of the MCP servers you add, written as in Claude Code's `.mcp.json` or imported from it. A server that needs an account is signed in to from the browser, as in Claude Code.
 - **Skills:** Agent Skills from your vault and from the folders Claude Code and `npx skills add` use. The model loads one when a request fits it.
 - **The web:** Chat reads web pages, and searches the web on Grill Cloud and Anthropic keys, citing what it used.
@@ -99,9 +99,9 @@ The button under the chat box steps through the engines found on your computer, 
 
 The program runs with your own setup: your skills, MCP servers, hooks and `CLAUDE.md` come along, as they would in a terminal, and on Claude Code typing `/` lists your own commands and skills beside Grill's prompts. Grill adds its record to each of them. Claude Code, Codex and opencode can read your weak spots and offer a test as a button under the reply, as Grill Cloud can. What they cannot do in Grill is quiz you themselves, since testing belongs in Test, where answers are graded and scheduled.
 
-[opencode](https://github.com/anomalyco/opencode) is an open-source program of the same kind that works with many models. Grill can install it: the Install button in the Agents tab of Grill's settings, or on the first run, downloads one pinned build (about 80 MB) from npm, where opencode publishes it, checks it against the published checksum, and keeps it in `~/.grill/opencode`, outside your vault. Without an account it offers free models and any Ollama models on your computer; `opencode auth login` in a terminal adds your own accounts. Note that opencode's free models may keep what you send them to improve the model while they are free. For notes you would rather keep private, use a model with your own account, Ollama, or Grill Cloud.
+[opencode](https://github.com/anomalyco/opencode) is an open-source program of the same kind that works with many models. Grill can install it: the Install button in the Agents tab of Grill's settings, or on the first run, downloads one pinned build (about 80 MB) from npm, where opencode publishes it, checks it against the published checksum, and keeps it in `~/.grill/opencode`, outside your vault. Without an account it offers free models and any Ollama models on your computer; `opencode auth login` in a terminal adds your own accounts. Note that opencode's free models may keep what you send them to improve the model while they are free. For notes you would rather keep private, use a model with your own account, an Ollama model in opencode, or Grill Cloud.
 
-Two limits apply. First, this works on desktop only, since there is a program to run. Second, tests are written and graded by Grill Cloud, your own key or Ollama when one is set up; only without one do they run on the program Chat uses.
+Two limits apply. First, this works on desktop only, since there is a program to run. Second, tests are written and graded by Grill Cloud or your own key when one is set up; only without one do they run on the program Chat uses.
 
 <a name="tools-skills-and-the-web"></a>
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/play-dark.svg"><img src="docs/icons/play.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> Tools, skills and the web
@@ -130,7 +130,7 @@ It works in Claude Code, Codex, Cursor and the other agents that read Agent Skil
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/key-dark.svg"><img src="docs/icons/key.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> With your own key
 
-To pay a model provider directly, press "Other ways to run Grill" on first run and pick your own API key or Ollama, or choose a provider in settings. Grill works the same on Claude, GPT, Gemini, DeepSeek or any OpenAI-compatible endpoint, and on a local model through Ollama, where nothing leaves your machine. Your notes go straight from your machine to the provider you chose; my server is not involved. On Anthropic, OpenAI, DeepSeek and OpenAI-compatible endpoints, Chat can also read, search and change notes. Which model to pick is covered in [docs/models.md](docs/models.md).
+To pay a model provider directly, press "Other ways to run Grill" on first run and pick your own API key, or choose a provider in settings. Grill works the same on Claude, GPT, Gemini, DeepSeek or any OpenAI-compatible endpoint, including one on your own machine such as LM Studio. Your notes go straight from your machine to the provider you chose; my server is not involved. On Anthropic, OpenAI, DeepSeek and OpenAI-compatible endpoints, Chat can also read, search and change notes. Which model to pick is covered in [docs/models.md](docs/models.md).
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/page-dark.svg"><img src="docs/icons/page.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> Documentation
 
@@ -142,7 +142,7 @@ To pay a model provider directly, press "Other ways to run Grill" on first run a
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/theadamdanielsson/grill/main/docs/icons/ask-dark.svg"><img src="docs/icons/ask.svg" height="20" alt="" style="display:inline;height:20px;width:auto"></picture> Worth knowing before you install
 
-- Grill needs a model: [Grill Cloud](#grill-cloud), your own API key, Ollama, or Claude Code, Codex or opencode on your computer. Earlier versions had a mode with no AI; 8.0 removes it.
+- Grill needs a model: [Grill Cloud](#grill-cloud), your own API key, or Claude Code, Codex or opencode on your computer. Earlier versions had a mode with no AI; 8.0 removes it.
 - It is only as good as your notes. Half-written notes make half-baked questions.
 - The grading is a model's judgement. It is usually right, and it always shows you the expected answer so that you can judge for yourself.
 - An MCP server, a skill or a web page written by someone else can carry instructions aimed at the model. Grill tells the model to treat them as data, and asks before any tool that could change something or send text out, but add only the servers and skills you trust.
@@ -156,7 +156,6 @@ To pay a model provider directly, press "Other ways to run Grill" on first run a
 - **One of these, for questions and grading:**
   - [Grill Cloud](#grill-cloud): nothing to install or sign up for. Press Start free.
   - An API key from Anthropic, OpenAI, Google, DeepSeek, or any OpenAI-compatible endpoint (OpenRouter, Groq, LM Studio).
-  - [Ollama](https://ollama.com) installed locally: no key, no cost, nothing leaving your machine.
   - On desktop, Claude Code or Codex installed and signed in, or opencode, which Grill can install.
 - No account with Grill itself.
 
@@ -184,7 +183,7 @@ After installing, open Grill (the flame icon, or the "Open Grill" command). Firs
 The common ones are below; the full list is in [docs/troubleshooting.md](docs/troubleshooting.md).
 
 - **"Couldn't find concepts to quiz in these notes."** The note has too little in it to ask about. Add to it, or pick a longer note.
-- **Chat says it cannot edit my notes.** The engine answering has no tools: Gemini and Ollama answer in text only. Switch the engine under the chat box, or use Grill Cloud, an Anthropic or OpenAI key, Claude Code, Codex or opencode.
+- **Chat says it cannot edit my notes.** The engine answering has no tools: Gemini answers in text only. Switch the engine under the chat box, or use Grill Cloud, an Anthropic or OpenAI key, Claude Code, Codex or opencode.
 - **The engine button opens settings.** No installed Claude Code, Codex or opencode was found. Set its location in the Agents tab of Grill's settings, or install opencode there.
 - **A note I aced does not turn green.** Green requires most of a note's concepts to each be answered correctly twice, spaced out. One pass is not enough to call a note known.
 - **The same question keeps coming back.** This is by design: a concept's question is written once and reused on every later review, so that what is tested is the answer and never the wording. The "Clear cached questions" command forces a new one.

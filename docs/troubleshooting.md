@@ -11,7 +11,7 @@ The notes in scope have too little in them to ask about. Grill draws concepts fr
 
 ## Chat says it cannot edit my notes
 
-The engine answering has no tools. Gemini and Ollama answer in text only, so they can offer a version to paste and nothing more. Grill Cloud, keys for Anthropic, OpenAI and DeepSeek, OpenAI-compatible endpoints, Claude Code and Codex can all change notes. Switch with the engine button under the chat box, and check that the level beside it is Safe or Auto: at Plan, nothing may be changed.
+The engine answering has no tools. Gemini answers in text only, so it can offer a version to paste and nothing more. Grill Cloud, keys for Anthropic, OpenAI and DeepSeek, OpenAI-compatible endpoints, Claude Code and Codex can all change notes. Switch with the engine button under the chat box, and check that the level beside it is Safe or Auto: at Plan, nothing may be changed.
 
 ## The engine button opens settings, or Claude Code or Codex will not start
 
@@ -33,7 +33,7 @@ Connect, under Settings → Agents → Tools and skills, lists each server with 
 
 ## Chat does not use a skill, the web or search by meaning
 
-These are for Chat on Grill Cloud and keys of your own, where the engine can use tools; Gemini and Ollama answer in text only, and Claude Code, Codex and opencode use their own setup. A skill is found only with a `SKILL.md` whose properties give a `name` and a `description`. Searching the web needs Grill Cloud or an Anthropic key, whereas reading a page works on any engine with tools. Search by meaning is off until it is turned on, runs on desktop only, and finds only what it has indexed so far; the setting shows how many notes are indexed.
+These are for Chat on Grill Cloud and keys of your own, where the engine can use tools; Gemini answers in text only, and Claude Code, Codex and opencode use their own setup. A skill is found only with a `SKILL.md` whose properties give a `name` and a `description`. Searching the web needs Grill Cloud or an Anthropic key, whereas reading a page works on any engine with tools. Search by meaning is off until it is turned on, runs on desktop only, and finds only what it has indexed so far; the setting shows how many notes are indexed.
 
 ## A long chat lost the detail of its start
 
@@ -108,8 +108,7 @@ some real prose, so there's actual material to test.
 ## A model isn't reading the images in my note
 
 Not every model can. Grill sends a note's images automatically, but only to models that actually
-support vision (Claude, GPT-4o/GPT-5, Gemini, and vision-tagged Ollama models like `llava` or
-`qwen2.5vl`); everything else silently gets text only. Grill shows a notice at the start of a
+support vision (Claude, GPT-4o/GPT-5 and Gemini); everything else silently gets text only. Grill shows a notice at the start of a
 session when this happens, naming the model and why. If you want images included, switch to one of
 the vision-capable models above.
 

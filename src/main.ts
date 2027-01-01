@@ -63,7 +63,7 @@ import { speak, speakNatural } from "./tts";
 import { countAgentChats, readAgentChats } from "./agentrecord";
 import { RecordHandle } from "./recordhandle";
 import { isDone, legacyFlags, markDone, migrateRecord, migrateSettings } from "./migrations";
-import { defaultSettings, type GrillSettings, type SettingsHandle, readSettings } from "./settings";
+import { defaultSettings, type GrillSettings, mustPickProvider, type SettingsHandle, readSettings } from "./settings";
 
 export interface PluginData {
 	settings: GrillSettings;
@@ -1597,11 +1597,16 @@ export default class GrillPlugin extends Plugin {
 		}
 	}
 
-	/** Someone who used Grill without AI is asked before a model is used for them. True
-	 * when the question is still open (and has just been put), so the caller can leave
-	 * off instead of saying a key is missing. */
+	/** Someone who used Grill without AI is asked before a model is used for them, and
+	 * someone who was on Ollama is told to pick another provider. True when the question
+	 * is still open (and has just been put), so the caller can leave off instead of
+	 * saying a key is missing. */
 	askToUseModel(): boolean {
 		const s = this.data.settings;
+		if (mustPickProvider(s) && !this.llmConfig()) {
+			new Notice("Grill no longer runs on Ollama. Nothing is sent to a model until you pick another way to run it in Grill's settings. Your schedule and questions are kept.", 15000);
+			return true;
+		}
 		if (s.modelAgreed) return false;
 		s.modelAgreed = true;
 		const usable = !!this.modelConfig();
@@ -1747,7 +1752,7 @@ ${body}
 	/** The model set up for LLM calls; null if a needed key is missing. */
 	modelConfig(): LLMConfig | null {
 		const s = this.data.settings;
-		if (!s.modelAgreed) return null;
+		if (!s.modelAgreed || mustPickProvider(s)) return null;
 		const info = PROVIDERS[s.provider];
 		const apiKey = s.apiKeys[s.provider];
 		if (info.needsKey && !apiKey) return null;
@@ -1760,7 +1765,7 @@ ${body}
 			// Grill Cloud's server picks the model; the name is only what the screen calls
 			// it, whatever an earlier build may have saved.
 			model: s.provider === "grillcloud" ? info.defaultModel : s.models[s.provider] || info.defaultModel,
-			baseUrl: s.provider === "ollama" ? s.ollamaUrl : s.provider === "custom" ? s.customBaseUrl : undefined,
+			baseUrl: s.provider === "custom" ? s.customBaseUrl : undefined,
 			cloud: s.provider === "grillcloud" ? this.account.link() : undefined,
 		};
 	}

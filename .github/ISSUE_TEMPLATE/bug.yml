@@ -49,7 +49,6 @@ body:
         - OpenAI key
         - Gemini key
         - DeepSeek key
-        - Ollama
         - Custom endpoint
         - Claude Code
         - Codex

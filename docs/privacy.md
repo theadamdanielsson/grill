@@ -32,9 +32,7 @@ Grill sends your notes to one place: the model you chose to run it on. It has no
 
 **Other agents, if you connected them.** Grill versions before 8.9.1 could add grill-mcp to Claude Code or Codex on your computer. It reads the record files in your vault and writes each answer the agent grades into `Grill/Inbox/`; it makes no network requests of its own. What the agent then sends to its provider is governed by that agent's account and terms, as with any other file it reads. The grill-test skill, outside a vault, keeps its record in `~/.grill/record/`, and Grill reads that file to show it on the Progress screen.
 
-**Tests without a model.** When no Grill Cloud, key or Ollama is set up, questions are written and marked by the program Chat runs on, in an empty folder of Grill's own and with no permission to change anything. The note text and your answer are sent the same way as above.
-
-**With Ollama**, the model runs on your machine and nothing leaves it. Smaller local models write weaker questions than hosted ones; 8B or larger is a reasonable floor.
+**Tests without a model.** When neither Grill Cloud nor a key is set up, questions are written and marked by the program Chat runs on, in an empty folder of Grill's own and with no permission to change anything. The note text and your answer are sent the same way as above.
 
 ## Other calls
 

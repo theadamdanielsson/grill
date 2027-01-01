@@ -183,7 +183,7 @@ test("Start free makes a key, opens the account, and switches to it", async () =
 	// The settings page now shows the balance row and no model picker.
 	const shown = rows(tab);
 	assert.ok(shown.includes("Grill Cloud") && shown.includes("Account") && !shown.includes("API key"));
-	assert.ok(!shown.includes("Model") && !shown.includes("Base URL") && !shown.includes("Ollama server"));
+	assert.ok(!shown.includes("Model") && !shown.includes("Base URL"));
 	// Starting again keeps the same key.
 	await plugin.account.startCloud();
 	assert.equal(plugin.data.settings.apiKeys.grillcloud, key);
@@ -230,7 +230,7 @@ test("a server that answers with an error is quoted, not blamed on the connectio
 test("a Grill Cloud key never goes to the keychain: it stays with the vault", () => {
 	const secrets: Record<string, string> = {};
 	const kc = { getSecret: (id: string) => secrets[id] ?? null, setSecret: (id: string, v: string) => void (secrets[id] = v) };
-	const keys = { anthropic: "sk-ant-1", openai: "", gemini: "", deepseek: "", ollama: "", custom: "", grillcloud: newCloudKey() };
+	const keys = { anthropic: "sk-ant-1", openai: "", gemini: "", deepseek: "", custom: "", grillcloud: newCloudKey() };
 	for (let launch = 0; launch < 3; launch++) {
 		const stash = new KeyStash(kc, "vault1");
 		const forData = stash.stash(stash.load(keys));
@@ -244,7 +244,7 @@ test("a cloud key that Grill 6.2.0 moved into a keychain is taken back into the 
 	const mine = newCloudKey();
 	const secrets: Record<string, string> = { "grill-vault1-grillcloud": mine };
 	const kc = { getSecret: (id: string) => secrets[id] ?? null, setSecret: (id: string, v: string) => void (secrets[id] = v) };
-	const blanked = { anthropic: "", openai: "", gemini: "", deepseek: "", ollama: "", custom: "", grillcloud: "" };
+	const blanked = { anthropic: "", openai: "", gemini: "", deepseek: "", custom: "", grillcloud: "" };
 	const stash = new KeyStash(kc, "vault1");
 	const live = stash.load(blanked);
 	assert.equal(live.grillcloud, mine);
@@ -392,7 +392,7 @@ test("settings: Grill Cloud has the first section, says what it is before it sta
 	// and nothing but the offer.
 	assert.deepEqual(sections()[0], { heading: "Grill Cloud", names: ["Grill Cloud"] });
 	assert.equal(sections()[1].heading, "Chat");
-	assert.equal(sections()[4].heading, "Your own key or Ollama");
+	assert.equal(sections()[4].heading, "Your own key");
 	const before = draw(tab, "Grill Cloud");
 	assert.match(before.desc(), /nothing to set up/);
 	// What it costs, what it needs and where notes go are said before anything is sent.

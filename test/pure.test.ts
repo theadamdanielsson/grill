@@ -21,15 +21,14 @@ test("migrateLegacyModels moves former defaults and nothing else", () => {
 		openai: "gpt-5-mini",
 		gemini: "gemini-2.5-flash",
 		deepseek: "deepseek-chat",
-		ollama: "llama3.1:8b",
-		custom: "",
+		custom: "llama3.1:8b",
 	};
 	assert.equal(migrateLegacyModels(models), true);
 	assert.equal(models.openai, PROVIDERS.openai.defaultModel);
 	assert.equal(models.gemini, PROVIDERS.gemini.defaultModel);
 	assert.equal(models.deepseek, PROVIDERS.deepseek.defaultModel);
 	assert.equal(models.anthropic, PROVIDERS.anthropic.defaultModel);
-	assert.equal(models.ollama, "llama3.1:8b");
+	assert.equal(models.custom, "llama3.1:8b");
 	// Idempotent, and a hand-picked model is never touched.
 	assert.equal(migrateLegacyModels(models), false);
 	const picked = { anthropic: "claude-opus-5", openai: "gpt-6-sol", gemini: "gemini-2.5-pro" };

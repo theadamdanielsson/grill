@@ -10,7 +10,7 @@ import { daysLeft, examLines, examName, whenWords, type Exam } from "../exams";
 import { ExamModal } from "../exammodal";
 import { listLanguages, listVoices, listVoicesForLang, onVoicesChanged } from "../tts";
 import { applyIntensity, type StudyIntensity } from "../settingstools";
-import { type GrillSettings } from "../settings";
+import { type GrillSettings, mustPickProvider } from "../settings";
 import { sliderRow, type Row, type SettingsCtx } from "./ctx";
 
 /** The Studying rows, then the Folders rows. */
@@ -90,7 +90,7 @@ export function studyRows(ctx: SettingsCtx): { studying: Row[]; scope: Row[] } {
 			build: (setting) =>
 				setting.addDropdown((d) =>
 					d
-						.addOption("model", cloudEnabled() && p === "grillcloud" ? "Grill Cloud" : PROVIDERS[p].label)
+						.addOption("model", cloudEnabled() && p === "grillcloud" ? "Grill Cloud" : mustPickProvider(s) ? "Your own key" : PROVIDERS[p].label)
 						.addOption("claudecode", "Claude Code")
 						.addOption("codex", "Codex")
 						.addOption("opencode", "opencode")

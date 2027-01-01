@@ -6,7 +6,7 @@ import { examDay, type Exam } from "./exams";
 import { isCloudKey } from "./cloud";
 import { localEmbedModel } from "./embed-local";
 import type { ColorMode, NumberMode } from "./mapview";
-import { OLLAMA_DEFAULT_URL, PROVIDERS, type ProviderId } from "./providers";
+import { PROVIDERS, type ProviderId } from "./providers";
 import { DEFAULT_FOLDER } from "./recordpaths";
 import { CLAUDE_MODEL_ALIASES } from "./selection";
 import type { StudyIntensity } from "./settingstools";
@@ -16,7 +16,6 @@ export interface GrillSettings {
 	provider: ProviderId;
 	apiKeys: Record<ProviderId, string>;
 	models: Record<ProviderId, string>;
-	ollamaUrl: string;
 	/** Base URL for the custom OpenAI-compatible provider, e.g. https://openrouter.ai/api/v1 */
 	customBaseUrl: string;
 	questionsPerSession: number;
@@ -100,6 +99,10 @@ export interface GrillSettings {
 	 * saved, until they have said the model may be used: nothing of theirs is sent to a
 	 * provider they had chosen not to use, just because the plugin was updated. */
 	modelAgreed: boolean;
+	/** True for someone who was on Ollama when it was removed, until they pick another
+	 * provider. `provider` then holds only the default, and a key left over for it must
+	 * not start sending their notes somewhere they never chose: see `mustPickProvider`. */
+	ollamaGone: boolean;
 	/** What answers in Chat: the model chosen for questions and grading, or the Claude
 	 * Code installed on this computer, which can read and change the vault. */
 	chatEngine: "model" | "claudecode" | "codex" | "opencode";
@@ -260,7 +263,8 @@ const strings = (keep?: true): Field<string[]> => ({
 });
 const keyed = (d: () => Record<ProviderId, string>): Field<Record<ProviderId, string>> => ({
 	default: d,
-	read: (v) => (v && typeof v === "object" ? { ...d(), ...(v as Record<ProviderId, string>) } : undefined),
+	// Only the providers there are: what was kept for a removed one is dropped.
+	read: (v) => (v && typeof v === "object" ? { ...d(), ...Object.fromEntries(Object.entries(v as Record<string, string>).filter(([p]) => p in PROVIDERS)) } : undefined),
 	keep: true,
 });
 
@@ -270,13 +274,14 @@ export const RETIRED_KEYS_KEPT = 20;
 export const GONE_KEYS_KEPT = 50;
 export const isAccountId = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{64}$/.test(v);
 
+const defaultProvider: ProviderId = "anthropic";
+
 /** Every setting. The compiler holds this to GrillSettings: a field added there and not
  * here doesn't build. */
 const SETTINGS: { [K in keyof GrillSettings]: Field<GrillSettings[K]> } = {
-	provider: { default: () => "anthropic", read: (v) => (typeof v === "string" && v in PROVIDERS ? (v as ProviderId) : undefined), keep: true },
-	apiKeys: keyed(() => ({ anthropic: "", openai: "", gemini: "", deepseek: "", ollama: "", custom: "", grillcloud: "" })),
+	provider: { default: () => defaultProvider, read: (v) => (typeof v === "string" && v in PROVIDERS ? (v as ProviderId) : undefined), keep: true },
+	apiKeys: keyed(() => ({ anthropic: "", openai: "", gemini: "", deepseek: "", custom: "", grillcloud: "" })),
 	models: keyed(() => Object.fromEntries((Object.keys(PROVIDERS) as ProviderId[]).map((p) => [p, PROVIDERS[p].defaultModel])) as Record<ProviderId, string>),
-	ollamaUrl: { default: () => OLLAMA_DEFAULT_URL, read: (v) => (typeof v === "string" && v.trim() ? v.trim() : undefined), keep: true },
 	customBaseUrl: { default: () => "", read: (v) => (typeof v === "string" ? v.trim() : undefined), keep: true },
 	questionsPerSession: num(5),
 	folder: { default: () => DEFAULT_FOLDER, read: (v) => (typeof v === "string" && v.trim() ? v.trim() : undefined), keep: true },
@@ -329,6 +334,7 @@ const SETTINGS: { [K in keyof GrillSettings]: Field<GrillSettings[K]> } = {
 	look: oneOf("obsidian", [...LOOKS]),
 	testHints: bool(false),
 	modelAgreed: bool(true, true),
+	ollamaGone: bool(false, true),
 	chatEngine: oneOf("model", ["model", "claudecode", "codex", "opencode"]),
 	claudePath: text(),
 	claudeModel: {
@@ -401,7 +407,14 @@ export function readSettings(stored: Record<string, unknown>): GrillSettings {
 		s.localEmbedContext = false;
 		s.localEmbedModel = "";
 	}
+	if ((stored.provider as string | undefined) === "ollama") s.ollamaGone = true;
 	return s;
+}
+
+/** Whether nothing may be sent to a model because the provider shown is only the default
+ * that took Ollama's place. Picking any other one, or that one by name, ends it. */
+export function mustPickProvider(s: GrillSettings): boolean {
+	return s.ollamaGone && s.provider === defaultProvider;
 }
 
 /** The defaults, keeping what Restore keeps from `s`. The one-time records are among

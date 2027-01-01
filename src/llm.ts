@@ -10,16 +10,10 @@ import { runToolChat, TOOL_RULES, ToolChat, VAULT_TOOLS } from "./vaulttools";
 import type { Arc, CanonMisconception, SessionDebrief, TagAssignment } from "./debrief";
 import type { BridgeCandidate, RawBridge } from "./bridges";
 import type { Verdict } from "./mastery";
-import { anthropicAuth, API_BASE, ollamaUrl, readsImages, type LLMConfig, type ProviderId } from "./providers";
+import { anthropicAuth, API_BASE, readsImages, type LLMConfig, type ProviderId } from "./providers";
 import { cleanDiagram, cleanText, formatSatisfies, normalizeForMatch, parseGrade, questionDefect, UnreadableReply, type Explanation, type FormatMode, type Grade, type Question } from "./question";
 import { apiError, callJSON, requestTimeoutMs, timedRequest, unreachable } from "./transport";
 import { DEFAULT_PERSONA } from "./persona";
-
-/** Ollama has no dedicated "embedding model" setting — `cfg.model` is the chat
- * model the user configured, which usually isn't embedding-capable. Nomic's is
- * small, fast, and the model most Ollama-embedding guides point at; the settings
- * description tells the user to `ollama pull` it before turning semantic bridges on. */
-const OLLAMA_EMBED_MODEL = "nomic-embed-text";
 
 /** Embed a batch of note texts with whichever provider `cfg` points at, for the
  * semantic bridge prefilter. Returns `null` on any failure (bad key, unsupported
@@ -61,18 +55,6 @@ export async function embedTexts(cfg: LLMConfig, texts: string[]): Promise<numbe
 				const embeddings = (r.json as { embeddings?: { values: number[] }[] } | undefined)?.embeddings;
 				return embeddings ? embeddings.map((e) => e.values) : null;
 			}
-			case "ollama": {
-				const r = await timedRequest({
-					url: `${ollamaUrl(cfg.baseUrl)}/api/embed`,
-					method: "POST",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({ model: OLLAMA_EMBED_MODEL, input: texts }),
-					throw: false,
-				});
-				if (r.status >= 400) return null;
-				const embeddings = (r.json as { embeddings?: number[][] } | undefined)?.embeddings;
-				return embeddings ?? null;
-			}
 			case "custom": {
 				// Best-effort: same OpenAI-compatible shape as chat/completions. Whether
 				// the endpoint actually has an /embeddings route at all depends entirely
@@ -107,9 +89,6 @@ interface OpenAIModelListResponse {
 }
 interface GeminiModelListResponse {
 	models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
-}
-interface OllamaTagsResponse {
-	models?: Array<{ name: string }>;
 }
 
 /** One request for a model list. A refusal or an unreachable server is thrown as the
@@ -188,13 +167,6 @@ async function fetchModels(provider: ProviderId, apiKey: string, baseUrl?: strin
 				});
 				const deepseekModels = (r.json as OpenAIModelListResponse | undefined)?.data ?? [];
 				return deepseekModels.map((m) => m.id).filter(Boolean);
-			}
-			case "ollama": {
-				const r = await modelsRequest(provider, {
-					url: `${ollamaUrl(baseUrl)}/api/tags`,
-				});
-				const ollamaModels = (r.json as OllamaTagsResponse | undefined)?.models ?? [];
-				return ollamaModels.map((m) => m.name).filter(Boolean);
 			}
 			case "grillcloud":
 				return ["Grill Cloud"];

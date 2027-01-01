@@ -106,7 +106,7 @@ export class GrillSettingTab extends PluginSettingTab implements SettingsCtx {
 		this.fetching[p] = true;
 		const s = this.plugin.data.settings;
 		const hadProblem = this.modelProblems[p];
-		const { models, problem } = await listModels(p, s.apiKeys[p], p === "custom" ? s.customBaseUrl : s.ollamaUrl);
+		const { models, problem } = await listModels(p, s.apiKeys[p], p === "custom" ? s.customBaseUrl : undefined);
 		this.fetching[p] = false;
 		if (models.length) this.modelLists[p] = models;
 		if (problem) this.modelProblems[p] = problem;
@@ -171,7 +171,7 @@ export class GrillSettingTab extends PluginSettingTab implements SettingsCtx {
 			// Grill Cloud picks the model itself.
 			{
 				tab: "key",
-				heading: cloudEnabled() ? "Your own key or Ollama" : "AI",
+				heading: cloudEnabled() ? "Your own key" : "AI",
 				rows: all || p !== "grillcloud" ? ai : ai.filter((r) => r.name !== "Model" && r.name !== "Custom model ID"),
 			},
 			// None of these programs run on mobile, so the tab isn't there.

@@ -220,7 +220,7 @@ export class RefillModal extends Modal {
 				void way.run();
 			};
 		}
-		links.createEl("a", { text: "Use your own key or Ollama" }).onclick = () => {
+		links.createEl("a", { text: "Use your own key" }).onclick = () => {
 			this.close();
 			this.plugin.openSettings();
 		};

@@ -2,28 +2,34 @@
  * the persona and instructions note, which the page shows on the Basic tab. */
 
 import { Notice, Setting } from "obsidian";
-import { OLLAMA_DEFAULT_URL, offeredProviders, type ProviderId, PROVIDERS } from "../providers";
+import { offeredProviders, type ProviderId, PROVIDERS } from "../providers";
 import { testModel } from "../llm";
 import { cloudEnabled } from "../cloud";
+import { mustPickProvider } from "../settings";
 import { CUSTOM, type Row, type SettingsCtx } from "./ctx";
 
 export function modelRows(ctx: SettingsCtx, all: boolean): Row[] {
 	const s = ctx.plugin.data.settings;
 	const p = s.provider;
 	const info = PROVIDERS[p];
+	// Was on Ollama: the rows about a provider wait until one is picked.
+	const unpicked = mustPickProvider(s);
 	const inKeychain = ctx.plugin.keys.available;
 
 	// ------------------------------------------------------------ AI
 	const ai: Row[] = [
 		{
 			name: "Provider",
-			desc: (cloudEnabled() && p === "grillcloud" ? "Grill Cloud is in use. " : "") + "Whose model to use with your own key. Ollama runs on your machine.",
-			aliases: ["anthropic", "claude", "openai", "chatgpt", "gemini", "deepseek", "ollama", "openrouter", "local", ...(cloudEnabled() ? ["grill cloud", "credits"] : [])],
+			desc: (cloudEnabled() && p === "grillcloud" ? "Grill Cloud is in use. " : "") + (unpicked ? "Grill no longer runs on Ollama. Nothing is sent until you pick. " : "") + "Whose model to use with your own key.",
+			aliases: ["anthropic", "claude", "openai", "chatgpt", "gemini", "deepseek", "openrouter", "local", ...(cloudEnabled() ? ["grill cloud", "credits"] : [])],
 			build: (setting) =>
 				setting.addDropdown((d) => {
 					for (const [id, pi] of offeredProviders()) d.addOption(id, pi.label);
-					d.setValue(p).onChange(async (v) => {
+					if (unpicked) d.addOption("", "Pick a provider");
+					d.setValue(unpicked ? "" : p).onChange(async (v) => {
+						if (!v) return;
 						s.provider = v as ProviderId;
+						s.ollamaGone = false;
 						ctx.showCustomModel = false;
 						ctx.cloudKeyConfirm = false;
 						ctx.cloudDeleteConfirm = false;
@@ -77,22 +83,20 @@ export function modelRows(ctx: SettingsCtx, all: boolean): Row[] {
 		aliases: ["token", "secret"],
 		build: keyField,
 	};
-	const ollamaRow: Row = {
-		name: "Ollama server",
-		desc: "Needs Ollama running locally. 8B+ models recommended.",
+	const persona: Row = {
+		name: "Persona & instructions",
+		desc: "Grill's character, and how you want to be tested and answered, in a note you can edit.",
+		aliases: ["prompt", "tone"],
 		build: (setting) =>
-			setting.addText((t) =>
-				t
-					.setPlaceholder(OLLAMA_DEFAULT_URL)
-					.setValue(s.ollamaUrl)
-					.onChange(async (v) => {
-						s.ollamaUrl = v.trim() || OLLAMA_DEFAULT_URL;
-						delete ctx.modelLists.ollama;
-						delete ctx.modelProblems.ollama;
-						await ctx.plugin.persist();
-					}),
+			setting.addButton((b) =>
+				b
+					.setButtonText("Manage")
+					.setTooltip("Create Grill/Instructions.md if needed and open it")
+					.onClick(() => void ctx.plugin.openInstructions()),
 			),
 	};
+	if (unpicked && !all) return [...ai, persona];
+
 	if (!cloudEnabled() && p === "grillcloud") {
 		ai.push({
 			name: "Grill Cloud",
@@ -102,7 +106,6 @@ export function modelRows(ctx: SettingsCtx, all: boolean): Row[] {
 	}
 	if (all || p === "custom") ai.push(baseUrlRow);
 	if (all || p === "custom" || (info.needsKey && p !== "grillcloud")) ai.push(keyRow);
-	if (all || (p !== "custom" && !info.needsKey)) ai.push(ollamaRow);
 
 	const list = ctx.modelLists[p] ?? [];
 	const options = list.length ? list : info.fallbackModels;
@@ -118,7 +121,7 @@ export function modelRows(ctx: SettingsCtx, all: boolean): Row[] {
 			: list.length
 				? `${list.length} models on your account.`
 				: (listProblem ??
-					(p === "ollama" ? "Refresh to list your installed models." : "Common models. Refresh to list yours.")),
+					"Common models. Refresh to list yours."),
 		build: (setting) => {
 			setting.descEl.toggleClass("mod-warning", staleCurrent || !!listProblem);
 			setting.addDropdown((d) => {
@@ -161,7 +164,7 @@ export function modelRows(ctx: SettingsCtx, all: boolean): Row[] {
 			);
 			// Kick off a background model-list fetch the first time the row is shown.
 			// Not again after a failure that was said: the refresh button is the retry.
-			if (!ctx.modelLists[p] && !ctx.modelProblems[p] && (s.apiKeys[p] || p === "ollama" || (p === "custom" && s.customBaseUrl)))
+			if (!ctx.modelLists[p] && !ctx.modelProblems[p] && (s.apiKeys[p] || (p === "custom" && s.customBaseUrl)))
 				void ctx.refreshModels(p);
 		},
 	});
@@ -182,17 +185,6 @@ export function modelRows(ctx: SettingsCtx, all: boolean): Row[] {
 		});
 	}
 
-	ai.push({
-		name: "Persona & instructions",
-		desc: "Grill's character, and how you want to be tested and answered, in a note you can edit.",
-		aliases: ["prompt", "tone"],
-		build: (setting) =>
-			setting.addButton((b) =>
-				b
-					.setButtonText("Manage")
-					.setTooltip("Create Grill/Instructions.md if needed and open it")
-					.onClick(() => void ctx.plugin.openInstructions()),
-			),
-	});
+	ai.push(persona);
 	return ai;
 }

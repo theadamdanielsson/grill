@@ -14,10 +14,9 @@ test("each provider's capabilities, as the table gives them", () => {
 	assert.deepEqual(row("deepseek", "deepseek-v4-pro"), [true, false, false, false, false]);
 	assert.deepEqual(row("deepseek", "deepseek-flash"), [true, true, false, false, false]);
 	assert.deepEqual(row("openai", "gpt-10-sol"), [true, true, true, false, false]);
-	assert.deepEqual(row("ollama", "llava:7b"), [false, true, true, true, false]);
 	assert.deepEqual(row("custom"), [true, false, true, true, false]);
 	assert.deepEqual(row("grillcloud"), [false, true, false, false, true], "tools wait for the server to say");
-	assert.equal(supportsVision("ollama", "qwen3:8b"), false);
+	assert.equal(supportsVision("deepseek", "deepseek-v4-pro"), false);
 	assert.equal(supportsEmbeddings("anthropic"), false);
 	const agent = capabilities({ engine: "codex", model: "Codex", agent: async () => ({}), agentImages: true });
 	assert.deepEqual([agent.tools, agent.vision, agent.local, agent.metered], [false, true, false, false]);
