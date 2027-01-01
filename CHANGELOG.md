@@ -1,16 +1,16 @@
 # Changelog
 
-## Unreleased
+## 9.1.0
 
-- **Grill Cloud's terms changed on 1 January 2027.** They now say that Grill Cloud isn't
-  available in every country, and that you can ask for a refund of a plan or credits you
-  have paid for and can't use for that reason. The full terms are at
-  https://grill.onbridger.com/terms.
 - **Ollama is no longer a provider.** If you were using it, Grill sends nothing to any other
   provider until you pick one in settings, even if you have an old key saved. Your schedule and
   questions are kept. You can still run a local model through an OpenAI-compatible server such as
   LM Studio, with the Custom provider, and opencode can still use the Ollama models on your
   computer.
+- **Grill Cloud's terms changed on 1 January 2027.** They now say that Grill Cloud isn't
+  available in every country, and that you can ask for a refund of a plan or credits you
+  have paid for and can't use for that reason. The full terms are at
+  https://grill.onbridger.com/terms.
 
 ## 9.0.2
 
