@@ -1,5 +1,22 @@
 # Changelog
 
+## 9.0.2
+
+- **Grill Cloud's privacy policy changed on 1 January 2027.** If you use your own API key,
+  Ollama or an agent program on your computer, none of this affects you.
+  - Grill Cloud now checks which country a request comes from, because its model providers
+    don't serve every country. Cloudflare works out your country and region from your
+    network address. They are used for that check and never stored.
+  - Requests are now normally processed in the European Union, rather than at the
+    Cloudflare location nearest to you. Cloudflare may still process some elsewhere.
+  - When a provider refuses a request, the hourly totals now include its error code and
+    the location Grill's server called from. They contain nothing about you.
+  - The full policy is at https://grill.onbridger.com/privacy.
+- **Grill Cloud is no longer available in countries its model provider doesn't serve.** If
+  you are in one, Grill says so when you try to use it. You can still see your balance and
+  delete your account, and any credits stay on it. If you have paid for credits or a plan
+  you can no longer use, write to inquiries@onbridger.com for a refund.
+
 ## 9.0.1
 
 - **No more dark box on the home screen.** With Grill in the sidebar, the open note's name
