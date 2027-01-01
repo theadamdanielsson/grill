@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Grill Cloud's terms changed on 1 January 2027.** They now say that Grill Cloud isn't
+  available in every country, and that you can ask for a refund of a plan or credits you
+  have paid for and can't use for that reason. The full terms are at
+  https://grill.onbridger.com/terms.
+
 ## 9.0.2
 
 - **Grill Cloud's privacy policy changed on 1 January 2027.** If you use your own API key,
